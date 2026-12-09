@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Radiology Rush: Multi-Modality Body Part Recognition Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slatebg: '#0f172a',
+            slatecard: '#1e293b',
+            slatedeep: '#0b1120',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for dark medical-tech UI */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b1120;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    @keyframes pulse-border {
+      0%, 100% { border-color: rgba(245, 158, 11, 0.7); }
+      50% { border-color: rgba(245, 158, 11, 0.2); }
+    }
+    .uncertain-row {
+      animation: pulse-border 2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#0f172a] text-slate-100 font-sans antialiased min-h-screen selection:bg-sky-500 selection:text-slate-900">
+
+  <!-- Main Container -->
+  <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- 1. HEADER & SCENARIO BANNER -->
+    <header class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 sm:p-5 shadow-xl">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-400 text-xs font-mono font-semibold">
+              <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span>
+              2.5D CONVNEXT-TINY FP16
+            </span>
+            <span id="loop-badge" class="px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-mono font-semibold">
+              LOOP #1 • 300s CYCLE
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-mono">
+              T=1.42 CALIBRATED (ABSTAIN &lt; 0.72)
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-sky-400 mt-2">
+            RADIOLOGY RUSH: MULTI-MODALITY BODY PART RECOGNITION
+          </h1>
+          <p id="scenario-desc" class="text-xs sm:text-sm text-slate-300 mt-1">
+            Loading scenario telemetry...
+          </p>
+        </div>
+
+        <!-- Scenario Selector & Auto-Loop Toggle -->
+        <div class="flex flex-wrap items-center gap-2 bg-[#0b1120] p-2.5 rounded-xl border border-slate-800">
+          <label for="scenario-select" class="text-xs font-semibold text-slate-400 uppercase tracking-wider pl-1">Scenario:</label>
+          <select id="scenario-select" class="bg-[#1e293b] text-slate-100 text-xs sm:text-sm font-medium rounded-lg px-3 py-2 border border-slate-700 focus:outline-none focus:border-sky-400 cursor-pointer">
+            <option value="0">1. Baseline Unoptimized Shift</option>
+            <option value="1">2. DICOM Metadata Corruption Surge</option>
+            <option value="2">3. Uncertain / OOD &amp; Artifact Stress Test</option>
+            <option value="3">4. Full Production MLOps Deployment</option>
+          </select>
+
+          <button id="btn-autoloop" class="flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition cursor-pointer">
+            <span id="autoloop-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            Auto-Loop (5m): ON
+          </button>
+        </div>
+      </div>
+
+      <!-- Live KPI Telemetry Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-4">
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Loop Timer</div>
+          <div id="kpi-clock" class="text-lg sm:text-xl font-mono font-bold text-sky-400 mt-0.5">00:00 / 05:00</div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1.5 overflow-hidden">
+            <div id="kpi-clock-bar" class="bg-sky-400 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">MLOps Budget</div>
+          <div id="kpi-budget" class="text-lg sm:text-xl font-mono font-bold text-emerald-400 mt-0.5">$300</div>
+          <div class="text-[11px] text-slate-500 mt-1">+$45 per timely clear</div>
+        </div>
+
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Routing Accuracy</div>
+          <div id="kpi-acc" class="text-lg sm:text-xl font-mono font-bold text-slate-100 mt-0.5">100.0%</div>
+          <div id="kpi-misroutes" class="text-[11px] text-slate-400 mt-1">0 misroutes</div>
+        </div>
+
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Average TAT</div>
+          <div id="kpi-tat" class="text-lg sm:text-xl font-mono font-bold text-sky-300 mt-0.5">0.0s</div>
+          <div class="text-[11px] text-slate-500 mt-1">Target SLA &lt; 110s</div>
+        </div>
+
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">SLA Breaches</div>
+          <div id="kpi-breaches" class="text-lg sm:text-xl font-mono font-bold text-rose-400 mt-0.5">0</div>
+          <div id="kpi-fatigue" class="text-[11px] text-amber-400/90 mt-1">Fatigue: 0%</div>
+        </div>
+
+        <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-3">
+          <div class="text-[11px] font-medium text-slate-400 uppercase tracking-wider">Shift Score</div>
+          <div id="kpi-score" class="text-lg sm:text-xl font-mono font-bold text-amber-400 mt-0.5">0</div>
+          <div id="kpi-completed" class="text-[11px] text-slate-400 mt-1">0 scans completed</div>
+        </div>
+      </div>
+
+      <!-- Modality Reference Badges -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mt-3 pt-3 border-t border-slate-700/60 text-xs">
+        <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800">
+          <div>
+            <span class="font-bold text-sky-400">X-RAY (8 Classes)</span>
+            <span class="text-slate-400 ml-1.5 hidden sm:inline">Chest, Spine, Skull, Pelvis, Shoulder, Hand, Knee, Foot</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono shrink-0">
+            <span class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">F1: 0.942</span>
+            <span id="mod-count-xray" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800">
+          <div>
+            <span class="font-bold text-emerald-400">CT (5 Regions)</span>
+            <span class="text-slate-400 ml-1.5 hidden sm:inline">Brain, Thorax, Abdomen, Pelvis, Spine (2.5D k=3)</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono shrink-0">
+            <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">F1: 0.961</span>
+            <span id="mod-count-ct" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800">
+          <div>
+            <span class="font-bold text-purple-400">MRI (4 Regions)</span>
+            <span class="text-slate-400 ml-1.5 hidden sm:inline">Brain, Spine, Knee Joint, Shoulder Joint</span>
+          </div>
+          <div class="flex items-center gap-2 font-mono shrink-0">
+            <span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300">F1: 0.934</span>
+            <span id="mod-count-mri" class="px-2 py-0.5 rounded bg-slate-800 text-slate-200">0</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN WORKSPACE GRID -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- LEFT COLUMN (7/12): LIVE QUEUE + TELEMETRY LOG -->
+      <div class="xl:col-span-7 space-y-4 flex flex-col">
+
+        <!-- 3. LIVE MULTI-MODALITY INFERENCE & ROUTING QUEUE -->
+        <section class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 shadow-xl flex-1 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-100 flex items-center gap-2">
+                <span>LIVE MULTI-MODALITY INFERENCE &amp; ROUTING QUEUE</span>
+                <span id="active-queue-badge" class="px-2 py-0.5 text-xs font-mono rounded-full bg-sky-500/20 text-sky-300">0 active</span>
+              </h2>
+              <p class="text-xs text-slate-400">Click a scan row to select, then trigger STAT Boost or verify abstained Human QC cases.</p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-stat-boost" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white shadow transition cursor-pointer disabled:opacity-40">
+                STAT Boost Selected
+              </button>
+              <button id="btn-verify-qc" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow transition cursor-pointer">
+                Verify Uncertain (QC) <span id="qc-count-pill" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-950/20 font-mono">0</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Responsive Table Wrapper -->
+          <div class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0b1120] flex-1">
+            <table class="w-full text-left border-collapse min-w-[740px]">
+              <thead>
+                <tr class="bg-slate-800/90 text-[11px] font-semibold text-slate-300 uppercase tracking-wider border-b border-slate-700">
+                  <th class="py-2.5 px-3">Scan ID</th>
+                  <th class="py-2.5 px-2.5">Modality</th>
+                  <th class="py-2.5 px-2.5">Raw DICOM Tag</th>
+                  <th class="py-2.5 px-2.5">AI Predicted Part</th>
+                  <th class="py-2.5 px-2.5">Calibrated Conf / Status</th>
+                  <th class="py-2.5 px-2.5">Pipeline Stage</th>
+                  <th class="py-2.5 px-3 text-right">SLA Rem</th>
+                </tr>
+              </thead>
+              <tbody id="queue-tbody" class="divide-y divide-slate-800/80 text-xs font-mono">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5B. TERMINAL-STYLE TELEMETRY & CALIBRATION AUDIT LOG -->
+        <section class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-bold text-slate-100 uppercase tracking-wide flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Telemetry &amp; Calibration Audit Log
+            </h2>
+            <span class="text-[11px] font-mono text-slate-400">Live Stream (Last 40 Events)</span>
+          </div>
+          <div id="audit-log" class="bg-[#0b1120] border border-slate-800 rounded-xl p-3 h-52 overflow-y-auto font-mono text-xs space-y-1.5 leading-relaxed">
+            <!-- Logs rendered here -->
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT COLUMN (5/12): MLOPS UPGRADES + PIPELINE ANALYTICS & CONTROLS -->
+      <div class="xl:col-span-5 space-y-4 flex flex-col">
+
+        <!-- 4. MLOPS & MODEL PIPELINE UPGRADES PANEL -->
+        <section class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm sm:text-base font-bold text-slate-100">MLOPS &amp; MODEL PIPELINE UPGRADES</h2>
+              <p class="text-xs text-slate-400">Deploy optimizations mid-shift using earned budget.</p>
+            </div>
+            <span id="upgrades-active-count" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-sky-300 border border-slate-700">
+              0 / 6 Active
+            </span>
+          </div>
+
+          <div id="upgrades-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-1 gap-2.5">
+            <!-- Upgrade cards generated via JS -->
+          </div>
+        </section>
+
+        <!-- 5A. VISUAL PIPELINE THROUGHPUT & CALIBRATION DISTRIBUTION -->
+        <section class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+          <h2 class="text-sm font-bold text-slate-100 uppercase tracking-wide mb-3">
+            Calibration &amp; Routing Outcome Breakdown
+          </h2>
+
+          <!-- Stacked Distribution Bar -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs font-mono">
+              <span class="text-emerald-400">Auto-Routed: <strong id="dist-auto-pct">0%</strong> (<span id="dist-auto-cnt">0</span>)</span>
+              <span class="text-amber-400">Abstained QC: <strong id="dist-abs-pct">0%</strong> (<span id="dist-abs-cnt">0</span>)</span>
+              <span class="text-rose-400">Misrouted: <strong id="dist-mis-pct">0%</strong> (<span id="dist-mis-cnt">0</span>)</span>
+            </div>
+            <div class="w-full h-3.5 bg-[#0b1120] rounded-full overflow-hidden flex border border-slate-800">
+              <div id="bar-auto" class="bg-emerald-500 h-full transition-all duration-300" style="width: 100%"></div>
+              <div id="bar-abstain" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%"></div>
+              <div id="bar-misroute" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Pipeline Stage Bottleneck Visualizer -->
+          <div class="mt-4 pt-3 border-t border-slate-700/60">
+            <div class="flex justify-between items-center mb-2">
+              <span class="text-xs font-semibold text-slate-300">Active Pipeline Stage Load</span>
+              <span id="est-latency-badge" class="text-[11px] font-mono text-sky-400">Est. Total Latency: ~122s</span>
+            </div>
+            <div class="grid grid-cols-4 gap-2 text-center font-mono text-xs">
+              <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400">1. INGEST</div>
+                <div id="stage-cnt-INGESTION" class="text-base font-bold text-slate-100 mt-0.5">0</div>
+                <div id="stage-dur-INGESTION" class="text-[10px] text-sky-400">28.0s</div>
+              </div>
+              <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400">2. VOI/SLICE</div>
+                <div id="stage-cnt-PREPROC" class="text-base font-bold text-slate-100 mt-0.5">0</div>
+                <div id="stage-dur-PREPROC" class="text-[10px] text-sky-400">22.0s</div>
+              </div>
+              <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400">3. 2.5D AI</div>
+                <div id="stage-cnt-BODYPART_AI" class="text-base font-bold text-slate-100 mt-0.5">0</div>
+                <div id="stage-dur-BODYPART_AI" class="text-[10px] text-sky-400">52.0s</div>
+              </div>
+              <div class="bg-[#0b1120] border border-slate-800 rounded-xl p-2">
+                <div class="text-[10px] text-slate-400">4. WORKLIST</div>
+                <div id="stage-cnt-WORKLIST" class="text-base font-bold text-slate-100 mt-0.5">0</div>
+                <div id="stage-dur-WORKLIST" class="text-[10px] text-emerald-400">20.0s</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5C. SIMULATION CONTROLS -->
+        <section class="bg-[#1e293b] border border-slate-700/80 rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-sm font-bold text-slate-100 uppercase tracking-wide">Simulation Controls</h2>
+            <span id="speed-indicator" class="text-xs font-mono text-amber-400">Speed: 5x Fast</span>
+          </div>
+
+          <!-- Speed Selector Pills -->
+          <div class="grid grid-cols-3 gap-2 mb-2.5">
+            <button data-speed="1" class="speed-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-[#0b1120] text-slate-300 border border-slate-700 hover:border-sky-400 transition cursor-pointer">
+              1x Real-Time
+            </button>
+            <button data-speed="5" class="speed-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400 transition cursor-pointer">
+              5x Fast
+            </button>
+            <button data-speed="15" class="speed-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-[#0b1120] text-slate-300 border border-slate-700 hover:border-sky-400 transition cursor-pointer">
+              15x Demo
+            </button>
+          </div>
+
+          <!-- Transport Action Buttons -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button id="btn-pause" class="py-2 px-3 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer">
+              Pause
+            </button>
+            <button id="btn-step" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-white transition cursor-pointer">
+              Step +15s
+            </button>
+            <button id="btn-next-scen" class="py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer">
+              Next Scenario
+            </button>
+            <button id="btn-reset" class="py-2 px-3 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition cursor-pointer">
+              Reset Shift
+            </button>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container (Replaces alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * Radiology Rush: Multi-Modality Body Part Recognition & MLOps Simulator
+     * Exact JavaScript port of MultiModalityPipelineSim with interactive dashboard telemetry.
+     */
+    class MultiModalityPipelineSim {
+      constructor() {
+        this.UPGRADE_DEFS = {
+          streaming_cstore: {
+            name: "Streaming C-STORE",
+            cost: 150,
+            desc: "Series-level triggers + RAM disk (cuts ingestion 28s → 4s)",
+          },
+          gpu_voi_preproc: {
+            name: "GPU VOI LUT & Slice Sampler",
+            cost: 200,
+            desc: "MONOCHROME1 fix, HU windowing & k=3 slice sampling (22s → 3s)",
+          },
+          tensorrt_multimodal: {
+            name: "TensorRT Multi-Modal Net",
+            cost: 300,
+            desc: "FP16 ConvNeXt-Tiny body-part classifier (cuts inference 52s → 2.5s)",
+          },
+          temp_scaling: {
+            name: "Temperature Scaling + Abstain",
+            cost: 160,
+            desc: "Calibrates T=1.42 (ECE <0.03); routes conf <0.72 to Human QC",
+          },
+          metadata_fusion: {
+            name: "Image-First Override",
+            cost: 140,
+            desc: "Ignores noisy/missing DICOM BodyPartExamined tags; trusts visual features",
+          },
+          async_pacs_router: {
+            name: "Async PACS Subspecialty Router",
+            cost: 180,
+            desc: "Auto-routes Neuro/MSK/Body queues; 2 radiologist slots (+45% read speed)",
+          },
+        };
+
+        this.SCENARIOS = [
+          {
+            name: "1. Baseline Unoptimized Shift",
+            desc: "High DICOM header noise (40% missing/wrong tags), uncalibrated AI, slow CPU pipeline.",
+            upgrades: [],
+            noise_rate: 0.40,
+            ood_rate: 0.12,
+            spawn_interval: [10.0, 16.0],
+          },
+          {
+            name: "2. DICOM Metadata Corruption Surge",
+            desc: "Emergency trauma transfer with 75% missing/corrupted DICOM BodyPartExamined headers.",
+            upgrades: ["metadata_fusion", "streaming_cstore"],
+            noise_rate: 0.75,
+            ood_rate: 0.15,
+            spawn_interval: [9.0, 14.0],
+          },
+          {
+            name: "3. Uncertain / OOD & Artifact Stress Test",
+            desc: "Heavy metal implants, pediatric/scout views & contrast scans testing confidence abstention.",
+            upgrades: ["temp_scaling", "gpu_voi_preproc"],
+            noise_rate: 0.45,
+            ood_rate: 0.35,
+            spawn_interval: [9.0, 15.0],
+          },
+          {
+            name: "4. Full Production MLOps Deployment",
+            desc: "All 6 upgrades active: TensorRT FP16, calibrated abstention, image-first routing (<35s TAT).",
+            upgrades: Object.keys(this.UPGRADE_DEFS),
+            noise_rate: 0.50,
+            ood_rate: 0.18,
+            spawn_interval: [7.5, 12.0],
+          },
+        ];
+
+        this.MODALITY_SPECS = [
+          // [Modality, True Body Part, Has Contrast Prob, SLA]
+          ["X-ray", "Chest", 0.0, 90.0],
+          ["X-ray", "Spine", 0.0, 110.0],
+          ["X-ray", "Skull", 0.0, 90.0],
+          ["X-ray", "Pelvis", 0.0, 110.0],
+          ["X-ray", "Shoulder", 0.0, 120.0],
+          ["X-ray", "Hand", 0.0, 120.0],
+          ["X-ray", "Knee", 0.0, 120.0],
+          ["X-ray", "Foot", 0.0, 120.0],
+          ["CT", "Brain", 0.15, 90.0],
+          ["CT", "Thorax", 0.45, 110.0],
+          ["CT", "Abdomen", 0.55, 110.0],
+          ["CT", "Pelvis", 0.50, 120.0],
+          ["CT", "Spine", 0.10, 110.0],
+          ["MRI", "Brain", 0.40, 120.0],
+          ["MRI", "Spine", 0.30, 120.0],
+          ["MRI", "Knee (Joint)", 0.10, 140.0],
+          ["MRI", "Shoulder (Joint)", 0.15, 140.0],
+        ];
+
+        this.autoLoop = true;
+        this.scenarioIdx = 0;
+        this.loopCount = 1;
+        this.selectedScanId = null;
+        this.reset(0);
+      }
+
+      reset(scenarioIdx = null) {
+        if (scenarioIdx !== null) {
+          this.scenarioIdx = ((scenarioIdx % this.SCENARIOS.length) + this.SCENARIOS.length) % this.SCENARIOS.length;
+        }
+        const sc = this.SCENARIOS[this.scenarioIdx];
+
+        this.now = 0.0;
+        this.shiftDuration = 300.0; // 5-minute loop
+        this.budget = 300;
+        this.score = 0;
+        this.misrouteFatigue = 0.0;
+        this.scanCounter = 2000;
+        this.nextSpawnIn = 0.5;
+        this.activeScans = [];
+        this.completedScans = [];
+        this.selectedScanId = null;
+
+        // Telemetry counters for visual breakdown
+        this.statsCounts = {
+          autoRouted: 0,
+          abstained: 0,
+          misrouted: 0,
+          byModality: { "X-ray": 0, "CT": 0, "MRI": 0 }
+        };
+
+        this.logs = [];
+        this.log(`LOOP #${this.loopCount} | SCENARIO: ${sc.name}`, "info");
+        this.log(sc.desc, "muted");
+
+        this.upgrades = {};
+        for (const [k, v] of Object.entries(this.UPGRADE_DEFS)) {
+          this.upgrades[k] = { ...v, purchased: sc.upgrades.includes(k) };
+        }
+
+        this._spawnScan();
+        this._spawnScan();
+      }
+
+      log(msg, level = "normal") {
+        const mins = String(Math.floor(this.now / 60)).padStart(2, "0");
+        const secs = String(Math.floor(this.now % 60)).padStart(2, "0");
+        this.logs.push({ time: `${mins}:${secs}`, msg, level });
+        if (this.logs.length > 50) {
+          this.logs = this.logs.slice(-50);
+        }
+      }
+
+      hasUpgrade(key) {
+        return Boolean(this.upgrades[key] && this.upgrades[key].purchased);
+      }
+
+      buyUpgrade(key) {
+        const u = this.upgrades[key];
+        if (!u || u.purchased) return { ok: false, reason: "Already active" };
+        if (this.budget < u.cost) {
+          this.log(`Insufficient budget for ${u.name} ($${u.cost} required).`, "warn");
+          return { ok: false, reason: `Need $${u.cost}` };
+        }
+        this.budget -= u.cost;
+        u.purchased = true;
+        this.log(`DEPLOYED: ${u.name} (-$${u.cost}).`, "success");
+        return { ok: true, name: u.name };
+      }
+
+      boostScan(scanId) {
+        const s = this.activeScans.find(x => x.scan_id === scanId);
+        if (!s || s.priority_boosted) return false;
+        s.priority_boosted = true;
+        s.routing_status = "STAT_OVERRIDE";
+        this.log(`STAT OVERRIDE: ${s.scan_id} bumped to top of subspecialty queue.`, "info");
+        return true;
+      }
+
+      resolveUncertainCases() {
+        let resolved = 0;
+        for (const s of this.activeScans) {
+          if (s.stage === "WORKLIST" && s.routing_status === "UNCERTAIN_REVIEW") {
+            s.predicted_body_part = s.true_body_part;
+            s.routing_status = "QC_VERIFIED";
+            s.misrouted = false;
+            resolved++;
+          }
+        }
+        if (resolved > 0) {
+          this.misrouteFatigue = Math.max(0.0, this.misrouteFatigue - 6.0 * resolved);
+          this.score += 30 * resolved;
+          this.log(`HUMAN QC: Verified ${resolved} uncertain scan(s) → routed cleanly (+${30 * resolved} pts).`, "success");
+        } else {
+          this.log("HUMAN QC: No uncertain scans awaiting manual verification.", "muted");
+        }
+        return resolved;
+      }
+
+      _stageDuration(stage, modality) {
+        const modFactor = modality === "X-ray" ? 0.6 : 1.0;
+        if (stage === "INGESTION") {
+          return (this.hasUpgrade("streaming_cstore") ? 4.0 : 28.0) * modFactor;
+        }
+        if (stage === "PREPROC") {
+          return (this.hasUpgrade("gpu_voi_preproc") ? 3.0 : 22.0) * modFactor;
+        }
+        if (stage === "BODYPART_AI") {
+          return (this.hasUpgrade("tensorrt_multimodal") ? 2.5 : 52.0) * modFactor;
+        }
+        if (stage === "WORKLIST") {
+          const base = this.hasUpgrade("async_pacs_router") ? 10.0 : 20.0;
+          const penalty = 1.0 + (this.misrouteFatigue / 100.0) * 1.3;
+          return base * penalty;
+        }
+        return 1.0;
+      }
+
+      _randUniform(min, max) {
+        return min + Math.random() * (max - min);
+      }
+
+      _randChoice(arr) {
+        return arr[Math.floor(Math.random() * arr.length)];
+      }
+
+      _spawnScan() {
+        const sc = this.SCENARIOS[this.scenarioIdx];
+        this.scanCounter += 1;
+        const [mod, bodyPart, contrastProb, sla] = this._randChoice(this.MODALITY_SPECS);
+        const isContrast = Math.random() < contrastProb;
+        const isOod = Math.random() < sc.ood_rate;
+
+        let dicomTag = bodyPart.toUpperCase();
+        if (Math.random() < sc.noise_rate) {
+          const wrongParts = this.MODALITY_SPECS.filter(p => p[1] !== bodyPart).map(p => p[1].toUpperCase());
+          dicomTag = this._randChoice(["MISSING", "UNKNOWN", "PORTABLE", this._randChoice(wrongParts)]);
+        }
+
+        const prefix = { "X-ray": "XR", "CT": "CT", "MRI": "MR" }[mod];
+        const scan = {
+          scan_id: `${prefix}-${this.scanCounter}`,
+          modality: mod,
+          true_body_part: bodyPart,
+          dicom_header_tag: dicomTag,
+          is_contrast: isContrast,
+          is_corrupted_or_ood: isOod,
+          arrival_time: this.now,
+          sla_limit: sla,
+          stage: "INGESTION",
+          stage_progress: 0.0,
+          predicted_body_part: "Pending...",
+          confidence: 0.0,
+          routing_status: "NORMAL",
+          priority_boosted: false,
+          completed_time: null,
+          breached: false,
+          misrouted: false,
+        };
+
+        this.activeScans.push(scan);
+        this.statsCounts.byModality[mod] += 1;
+        if (!this.selectedScanId) {
+          this.selectedScanId = scan.scan_id;
+        }
+
+        const cTag = isContrast ? "+C" : "Plain";
+        const oodTag = isOod ? " [ARTIFACT/OOD]" : "";
+        this.log(`INCOMING: ${scan.scan_id} (${mod} ${cTag}) | DICOM Tag: '${dicomTag}'${oodTag}`, "normal");
+      }
+
+      step(dt = 1.0) {
+        if (this.isFinished()) {
+          if (this.autoLoop) {
+            this.loopCount += 1;
+            this.reset(this.scenarioIdx + 1);
+            return true; // Signifies scenario transitioned
+          }
+          return false;
+        }
+
+        const sc = this.SCENARIOS[this.scenarioIdx];
+        dt = Math.min(dt, this.shiftDuration - this.now);
+        this.now += dt;
+        this.misrouteFatigue = Math.max(0.0, this.misrouteFatigue - 0.3 * dt);
+
+        this.nextSpawnIn -= dt;
+        if (this.nextSpawnIn <= 0) {
+          this._spawnScan();
+          const [low, high] = sc.spawn_interval;
+          this.nextSpawnIn = this._randUniform(low, high);
+        }
+
+        const worklistScans = this.activeScans
+          .filter(s => s.stage === "WORKLIST")
+          .sort((a, b) => {
+            if (a.priority_boosted !== b.priority_boosted) return a.priority_boosted ? -1 : 1;
+            const aUnc = a.routing_status === "UNCERTAIN_REVIEW";
+            const bUnc = b.routing_status === "UNCERTAIN_REVIEW";
+            if (aUnc !== bUnc) return aUnc ? -1 : 1;
+            return a.arrival_time - b.arrival_time;
+          });
+
+        const radCapacity = this.hasUpgrade("async_pacs_router") ? 2 : 1;
+        const activeReaders = new Set(worklistScans.slice(0, radCapacity).map(s => s.scan_id));
+
+        for (const scan of [...this.activeScans]) {
+          if (scan.stage === "WORKLIST" && !activeReaders.has(scan.scan_id)) {
+            continue;
+          }
+
+          const dur = this._stageDuration(scan.stage, scan.modality);
+          scan.stage_progress += dt / dur;
+
+          if (scan.stage_progress >= 1.0) {
+            scan.stage_progress = 0.0;
+            if (scan.stage === "INGESTION") {
+              scan.stage = "PREPROC";
+            } else if (scan.stage === "PREPROC") {
+              scan.stage = "BODYPART_AI";
+            } else if (scan.stage === "BODYPART_AI") {
+              scan.stage = "WORKLIST";
+              this._runBodypartInference(scan);
+            } else if (scan.stage === "WORKLIST") {
+              this._completeScan(scan);
+            }
+          }
+        }
+        return false;
+      }
+
+      _runBodypartInference(scan) {
+        const hasCal = this.hasUpgrade("temp_scaling");
+        const hasImgFirst = this.hasUpgrade("metadata_fusion");
+
+        let accProb = 0.965;
+        let rawConf = 0.92;
+
+        if (scan.is_corrupted_or_ood) {
+          accProb = 0.58;
+          rawConf = hasCal ? this._randUniform(0.42, 0.68) : this._randUniform(0.76, 0.94);
+        } else {
+          const headerCorrupt = scan.dicom_header_tag !== scan.true_body_part.toUpperCase();
+          if (headerCorrupt && !hasImgFirst) {
+            accProb = 0.72;
+            rawConf = this._randUniform(0.68, 0.89);
+          } else {
+            accProb = 0.965;
+            rawConf = this._randUniform(0.86, 0.99);
+          }
+        }
+
+        scan.confidence = rawConf;
+        const correct = Math.random() < accProb;
+
+        if (correct) {
+          scan.predicted_body_part = scan.true_body_part;
+        } else {
+          const sameModParts = this.MODALITY_SPECS
+            .filter(p => p[0] === scan.modality && p[1] !== scan.true_body_part)
+            .map(p => p[1]);
+          scan.predicted_body_part = this._randChoice(sameModParts);
+        }
+
+        if (hasCal && scan.confidence < 0.72) {
+          scan.routing_status = "UNCERTAIN_REVIEW";
+          this.statsCounts.abstained += 1;
+          this.log(
+            `ABSTAIN (Conf ${scan.confidence.toFixed(2)}): ${scan.scan_id} → '${scan.predicted_body_part}?' routed to Human QC.`,
+            "warn"
+          );
+        } else {
+          scan.routing_status = "AUTO_ROUTED";
+          if (!correct) {
+            scan.misrouted = true;
+            this.statsCounts.misrouted += 1;
+            this.misrouteFatigue = Math.min(100.0, this.misrouteFatigue + 14.0);
+            this.log(
+              `MISROUTE ERROR: ${scan.scan_id} (True: ${scan.true_body_part}) sent to ${scan.predicted_body_part} (Conf ${scan.confidence.toFixed(2)})!`,
+              "error"
+            );
+          } else {
+            this.statsCounts.autoRouted += 1;
+            this.log(
+              `AI ROUTED: ${scan.scan_id} → ${scan.modality} ${scan.predicted_body_part} (Conf ${scan.confidence.toFixed(2)}).`,
+              "info"
+            );
+          }
+        }
+      }
+
+      _completeScan(scan) {
+        scan.stage = "DONE";
+        scan.completed_time = this.now;
+        this.activeScans = this.activeScans.filter(s => s.scan_id !== scan.scan_id);
+        this.completedScans.push(scan);
+
+        if (this.selectedScanId === scan.scan_id) {
+          this.selectedScanId = this.activeScans.length > 0 ? this.activeScans[0].scan_id : null;
+        }
+
+        const tat = scan.completed_time - scan.arrival_time;
+        if (scan.misrouted) {
+          this.score = Math.max(0, this.score - 80);
+          this.log(`WRONG WORKLIST: ${scan.scan_id} bounced by radiologist (True: ${scan.true_body_part}) [-80 pts].`, "error");
+        } else if (tat > scan.sla_limit) {
+          scan.breached = true;
+          this.score = Math.max(0, this.score - 60);
+          this.log(`SLA BREACH: ${scan.scan_id} completed in ${tat.toFixed(1)}s > ${scan.sla_limit.toFixed(0)}s [-60 pts].`, "error");
+        } else {
+          this.score += 75;
+          this.budget += 45;
+          this.log(`CLEARED: ${scan.scan_id} (${scan.modality} ${scan.true_body_part}) read in ${tat.toFixed(1)}s (+$45, +75 pts).`, "success");
+        }
+      }
+
+      isFinished() {
+        return this.now >= this.shiftDuration;
+      }
+
+      summaryStats() {
+        const total = this.completedScans.length;
+        const breaches = this.completedScans.filter(s => s.breached).length;
+        const misroutes = this.completedScans.filter(s => s.misrouted).length;
+        const correct = this.completedScans.filter(s => !s.misrouted).length;
+        const routingAcc = total > 0 ? (correct / total) * 100.0 : 100.0;
+        const avgTat = total > 0
+          ? this.completedScans.reduce((acc, s) => acc + (s.completed_time - s.arrival_time), 0) / total
+          : 0.0;
+
+        return {
+          completed: total,
+          breaches,
+          misroutes,
+          routingAcc,
+          avgTat,
+          score: this.score,
+          budget: this.budget,
+          fatigue: this.misrouteFatigue,
+        };
+      }
+    }
+
+    // =========================================================================
+    // UI CONTROLLER & RENDER LOOP
+    // =========================================================================
+    const sim = new MultiModalityPipelineSim();
+    let isPaused = false;
+    let simSpeed = 5; // Default 5x Fast so users immediately see pipeline movement
+
+    // DOM References
+    const elScenarioSelect = document.getElementById("scenario-select");
+    const elScenarioDesc = document.getElementById("scenario-desc");
+    const elLoopBadge = document.getElementById("loop-badge");
+    const elBtnAutoLoop = document.getElementById("btn-autoloop");
+    const elQueueTbody = document.getElementById("queue-tbody");
+    const elUpgradesGrid = document.getElementById("upgrades-grid");
+    const elAuditLog = document.getElementById("audit-log");
+    const elToastContainer = document.getElementById("toast-container");
+
+    function showToast(message, type = "info") {
+      const colors = {
+        info: "bg-slate-800 border-sky-400 text-sky-200",
+        success: "bg-slate-800 border-emerald-400 text-emerald-200",
+        warn: "bg-slate-800 border-amber-400 text-amber-200",
+        error: "bg-slate-800 border-rose-400 text-rose-200",
+      };
+      const toast = document.createElement("div");
+      toast.className = `px-4 py-2.5 rounded-xl border text-xs font-medium shadow-2xl transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      elToastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = "0";
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Build static upgrade cards once, update state on render
+    function initUpgradeCards() {
+      elUpgradesGrid.innerHTML = "";
+      for (const [key, info] of Object.entries(sim.UPGRADE_DEFS)) {
+        const card = document.createElement("div");
+        card.id = `upg-card-${key}`;
+        card.className = "bg-[#0b1120] border border-slate-800 rounded-xl p-2.5 flex items-center justify-between gap-3 transition";
+        card.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-100 truncate">${info.name}</div>
+            <div class="text-[11px] text-slate-400 leading-snug mt-0.5">${info.desc}</div>
+          </div>
+          <button id="upg-btn-${key}" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition cursor-pointer">
+            $${info.cost}
+          </button>
+        `;
+        elUpgradesGrid.appendChild(card);
+
+        document.getElementById(`upg-btn-${key}`).addEventListener("click", () => {
+          const res = sim.buyUpgrade(key);
+          if (res.ok) {
+            showToast(`Deployed ${res.name}`, "success");
+          } else {
+            showToast(res.reason, "warn");
+          }
+          render();
+        });
+      }
+    }
+
+    function render() {
+      const st = sim.summaryStats();
+      const sc = sim.SCENARIOS[sim.scenarioIdx];
+
+      // 1. Header & KPIs
+      elScenarioSelect.value = String(sim.scenarioIdx);
+      elScenarioDesc.textContent = sc.desc;
+      elLoopBadge.textContent = `LOOP #${sim.loopCount} • 300s CYCLE`;
+
+      const mins = String(Math.floor(sim.now / 60)).padStart(2, "0");
+      const secs = String(Math.floor(sim.now % 60)).padStart(2, "0");
+      document.getElementById("kpi-clock").textContent = `${mins}:${secs} / 05:00`;
+      document.getElementById("kpi-clock-bar").style.width = `${Math.min(100, (sim.now / sim.shiftDuration) * 100)}%`;
+
+      document.getElementById("kpi-budget").textContent = `$${st.budget}`;
+      const accEl = document.getElementById("kpi-acc");
+      accEl.textContent = `${st.routingAcc.toFixed(1)}%`;
+      accEl.className = `text-lg sm:text-xl font-mono font-bold mt-0.5 ${
+        st.routingAcc >= 92 ? "text-emerald-400" : st.routingAcc >= 80 ? "text-amber-400" : "text-rose-400"
+      }`;
+      document.getElementById("kpi-misroutes").textContent = `${st.misroutes} misroute(s)`;
+
+      const tatEl = document.getElementById("kpi-tat");
+      tatEl.textContent = `${st.avgTat.toFixed(1)}s`;
+      tatEl.className = `text-lg sm:text-xl font-mono font-bold mt-0.5 ${
+        st.avgTat === 0 || st.avgTat < 65 ? "text-emerald-400" : st.avgTat < 105 ? "text-sky-300" : "text-amber-400"
+      }`;
+
+      document.getElementById("kpi-breaches").textContent = `${st.breaches}`;
+      document.getElementById("kpi-fatigue").textContent = `Fatigue: ${st.fatigue.toFixed(0)}%`;
+      document.getElementById("kpi-score").textContent = `${st.score}`;
+      document.getElementById("kpi-completed").textContent = `${st.completed} scans completed`;
+
+      // Modality counts
+      document.getElementById("mod-count-xray").textContent = `${sim.statsCounts.byModality["X-ray"]} scans`;
+      document.getElementById("mod-count-ct").textContent = `${sim.statsCounts.byModality["CT"]} scans`;
+      document.getElementById("mod-count-mri").textContent = `${sim.statsCounts.byModality["MRI"]} scans`;
+
+      // 2. Active Queue Table
+      document.getElementById("active-queue-badge").textContent = `${sim.activeScans.length} active`;
+      const uncertainCount = sim.activeScans.filter(s => s.stage === "WORKLIST" && s.routing_status === "UNCERTAIN_REVIEW").length;
+      document.getElementById("qc-count-pill").textContent = uncertainCount;
+
+      elQueueTbody.innerHTML = "";
+      if (sim.activeScans.length === 0) {
+        elQueueTbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500 font-sans">Queue clear — awaiting incoming PACS C-STORE series...</td></tr>`;
+      } else {
+        for (const s of sim.activeScans) {
+          const isSelected = s.scan_id === sim.selectedScanId;
+          const isUncertain = s.routing_status === "UNCERTAIN_REVIEW";
+          const rem = s.sla_limit - (sim.now - s.arrival_time);
+          const pct = Math.min(100, Math.round(s.stage_progress * 100));
+
+          const modColors = {
+            "X-ray": "bg-sky-500/15 text-sky-300 border-sky-500/30",
+            "CT": "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+            "MRI": "bg-purple-500/15 text-purple-300 border-purple-500/30",
+          };
+
+          const headerCorrupt = s.dicom_header_tag !== s.true_body_part.toUpperCase();
+          const tagClass = headerCorrupt ? "text-rose-400 bg-rose-500/10 px-1.5 py-0.5 rounded" : "text-slate-300";
+
+          let statusBadge = `<span class="text-slate-500">In Pipeline</span>`;
+          if (s.confidence > 0) {
+            if (s.routing_status === "UNCERTAIN_REVIEW") {
+              statusBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-semibold">${s.confidence.toFixed(2)} • QC REVIEW</span>`;
+            } else if (s.routing_status === "STAT_OVERRIDE") {
+              statusBadge = `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/40 font-semibold">STAT OVERRIDE</span>`;
+            } else if (s.routing_status === "QC_VERIFIED") {
+              statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">QC VERIFIED</span>`;
+            } else if (s.misrouted) {
+              statusBadge = `<span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">${s.confidence.toFixed(2)} • MISROUTE</span>`;
+            } else {
+              statusBadge = `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300">${s.confidence.toFixed(2)} • ROUTED</span>`;
+            }
+          }
+
+          const stageColors = {
+            INGESTION: "bg-slate-400",
+            PREPROC: "bg-indigo-400",
+            BODYPART_AI: "bg-sky-400",
+            WORKLIST: "bg-emerald-400",
+          };
+
+          const tr = document.createElement("tr");
+          tr.className = `cursor-pointer transition ${
+            isSelected ? "bg-sky-950/50" : "hover:bg-slate-800/50"
+          } ${isUncertain ? "uncertain-row border-l-2 border-l-amber-400" : ""}`;
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 font-bold text-slate-100">
+              ${s.scan_id}
+              ${s.is_corrupted_or_ood ? '<span class="ml-1 text-[10px] text-amber-400" title="Artifact/OOD">⚠</span>' : ""}
+            </td>
+            <td class="py-2.5 px-2.5">
+              <span class="px-2 py-0.5 rounded border text-[11px] ${modColors[s.modality]}">${s.modality}</span>
+              <span class="text-[10px] text-slate-400 ml-1">${s.is_contrast ? "+C" : "Plain"}</span>
+            </td>
+            <td class="py-2.5 px-2.5"><span class="${tagClass}">${s.dicom_header_tag}</span></td>
+            <td class="py-2.5 px-2.5 font-sans font-semibold ${s.predicted_body_part === "Pending..." ? "text-slate-500" : "text-slate-100"}">
+              ${s.predicted_body_part}
+            </td>
+            <td class="py-2.5 px-2.5">${statusBadge}</td>
+            <td class="py-2.5 px-2.5">
+              <div class="flex items-center justify-between text-[10px] text-slate-300 mb-1">
+                <span>${s.stage}</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="w-24 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                <div class="${stageColors[s.stage]} h-full transition-all duration-200" style="width: ${pct}%"></div>
+              </div>
+            </td>
+            <td class="py-2.5 px-3 text-right font-bold ${rem < 25 ? "text-rose-400" : rem < 50 ? "text-amber-300" : "text-slate-300"}">
+              ${rem.toFixed(0)}s
+            </td>
+          `;
+          tr.addEventListener("click", () => {
+            sim.selectedScanId = s.scan_id;
+            render();
+          });
+          elQueueTbody.appendChild(tr);
+        }
+      }
+
+      // 3. Upgrade Cards State
+      let activeUpgradesCount = 0;
+      for (const [key, info] of Object.entries(sim.upgrades)) {
+        const btn = document.getElementById(`upg-btn-${key}`);
+        const card = document.getElementById(`upg-card-${key}`);
+        if (info.purchased) {
+          activeUpgradesCount++;
+          btn.textContent = "ACTIVE";
+          btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-default";
+          card.classList.add("border-emerald-500/30");
+        } else if (sim.budget >= info.cost) {
+          btn.textContent = `$${info.cost}`;
+          btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-sky-500 hover:bg-sky-400 text-slate-950 shadow cursor-pointer transition";
+          card.classList.remove("border-emerald-500/30");
+        } else {
+          btn.textContent = `$${info.cost}`;
+          btn.className = "shrink-0 px-3 py-1.5 rounded-lg text-xs font-mono font-bold bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed";
+          card.classList.remove("border-emerald-500/30");
+        }
+      }
+      document.getElementById("upgrades-active-count").textContent = `${activeUpgradesCount} / 6 Active`;
+
+      // 4. Calibration & Routing Distribution + Stage Latencies
+      const { autoRouted, abstained, misrouted } = sim.statsCounts;
+      const totalDecisions = autoRouted + abstained + misrouted;
+      const autoPct = totalDecisions > 0 ? Math.round((autoRouted / totalDecisions) * 100) : 100;
+      const absPct = totalDecisions > 0 ? Math.round((abstained / totalDecisions) * 100) : 0;
+      const misPct = totalDecisions > 0 ? Math.max(0, 100 - autoPct - absPct) : 0;
+
+      document.getElementById("dist-auto-pct").textContent = `${autoPct}%`;
+      document.getElementById("dist-auto-cnt").textContent = autoRouted;
+      document.getElementById("dist-abs-pct").textContent = `${absPct}%`;
+      document.getElementById("dist-abs-cnt").textContent = abstained;
+      document.getElementById("dist-mis-pct").textContent = `${misPct}%`;
+      document.getElementById("dist-mis-cnt").textContent = misrouted;
+
+      document.getElementById("bar-auto").style.width = `${autoPct}%`;
+      document.getElementById("bar-abstain").style.width = `${absPct}%`;
+      document.getElementById("bar-misroute").style.width = `${misPct}%`;
+
+      const stageCounts = { INGESTION: 0, PREPROC: 0, BODYPART_AI: 0, WORKLIST: 0 };
+      for (const s of sim.activeScans) {
+        if (stageCounts[s.stage] !== undefined) stageCounts[s.stage]++;
+      }
+      for (const stg of Object.keys(stageCounts)) {
+        document.getElementById(`stage-cnt-${stg}`).textContent = stageCounts[stg];
+      }
+
+      const dIng = sim._stageDuration("INGESTION", "CT");
+      const dPre = sim._stageDuration("PREPROC", "CT");
+      const dAi = sim._stageDuration("BODYPART_AI", "CT");
+      const dWrk = sim._stageDuration("WORKLIST", "CT");
+      document.getElementById("stage-dur-INGESTION").textContent = `${dIng.toFixed(1)}s`;
+      document.getElementById("stage-dur-PREPROC").textContent = `${dPre.toFixed(1)}s`;
+      document.getElementById("stage-dur-BODYPART_AI").textContent = `${dAi.toFixed(1)}s`;
+      document.getElementById("stage-dur-WORKLIST").textContent = `${dWrk.toFixed(1)}s`;
+      document.getElementById("est-latency-badge").textContent = `Est. CT Latency: ~${(dIng + dPre + dAi + dWrk).toFixed(1)}s`;
+
+      // 5. Audit Log
+      const logColors = {
+        info: "text-sky-300",
+        success: "text-emerald-400",
+        warn: "text-amber-300",
+        error: "text-rose-400",
+        muted: "text-slate-400",
+        normal: "text-slate-200",
+      };
+      elAuditLog.innerHTML = sim.logs
+        .map(entry => `<div class="${logColors[entry.level] || "text-slate-200"}"><span class="text-slate-500">[${entry.time}]</span> ${entry.msg}</div>`)
+        .join("");
+      elAuditLog.scrollTop = elAuditLog.scrollHeight;
+    }
+
+    // Event Listeners
+    elScenarioSelect.addEventListener("change", (e) => {
+      const idx = parseInt(e.target.value, 10);
+      sim.reset(idx);
+      showToast(`Loaded ${sim.SCENARIOS[idx].name}`, "info");
+      render();
+    });
+
+    elBtnAutoLoop.addEventListener("click", () => {
+      sim.autoLoop = !sim.autoLoop;
+      elBtnAutoLoop.innerHTML = sim.autoLoop
+        ? `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Auto-Loop (5m): ON`
+        : `<span class="w-2 h-2 rounded-full bg-slate-500"></span> Auto-Loop (5m): OFF`;
+      elBtnAutoLoop.className = sim.autoLoop
+        ? "flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition cursor-pointer"
+        : "flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 transition cursor-pointer";
+    });
+
+    document.getElementById("btn-stat-boost").addEventListener("click", () => {
+      if (!sim.selectedScanId) {
+        showToast("Select an active scan row first.", "warn");
+        return;
+      }
+      if (sim.boostScan(sim.selectedScanId)) {
+        showToast(`STAT Boost applied to ${sim.selectedScanId}`, "info");
+        render();
+      } else {
+        showToast(`${sim.selectedScanId} is already boosted.`, "warn");
+      }
+    });
+
+    document.getElementById("btn-verify-qc").addEventListener("click", () => {
+      const count = sim.resolveUncertainCases();
+      if (count > 0) {
+        showToast(`Verified ${count} uncertain scan(s) via Human QC (+${count * 30} pts)`, "success");
+      } else {
+        showToast("No uncertain scans currently waiting on Worklist.", "info");
+      }
+      render();
+    });
+
+    document.querySelectorAll(".speed-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        simSpeed = parseInt(btn.dataset.speed, 10);
+        document.getElementById("speed-indicator").textContent = `Speed: ${simSpeed}x`;
+        document.querySelectorAll(".speed-btn").forEach(b => {
+          b.className = "speed-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-[#0b1120] text-slate-300 border border-slate-700 hover:border-sky-400 transition cursor-pointer";
+        });
+        btn.className = "speed-btn py-1.5 px-2 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400 transition cursor-pointer";
+      });
+    });
+
+    const elBtnPause = document.getElementById("btn-pause");
+    elBtnPause.addEventListener("click", () => {
+      isPaused = !isPaused;
+      elBtnPause.textContent = isPaused ? "Resume" : "Pause";
+      elBtnPause.className = isPaused
+        ? "py-2 px-3 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition cursor-pointer"
+        : "py-2 px-3 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer";
+    });
+
+    document.getElementById("btn-step").addEventListener("click", () => {
+      const transitioned = sim.step(15.0);
+      if (transitioned) {
+        showToast(`5-Min Loop Complete → Switched to ${sim.SCENARIOS[sim.scenarioIdx].name}`, "info");
+      }
+      render();
+    });
+
+    document.getElementById("btn-next-scen").addEventListener("click", () => {
+      sim.loopCount += 1;
+      sim.reset(sim.scenarioIdx + 1);
+      showToast(`Started ${sim.SCENARIOS[sim.scenarioIdx].name}`, "info");
+      render();
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      sim.reset(sim.scenarioIdx);
+      showToast("Current 5-minute shift reset.", "info");
+      render();
+    });
+
+    // Initialize & Start 250ms Simulation Loop
+    initUpgradeCards();
+    render();
+
+    setInterval(() => {
+      if (!isPaused) {
+        const dt = 0.25 * simSpeed;
+        const transitioned = sim.step(dt);
+        if (transitioned) {
+          showToast(`5-Min Loop Complete → ${sim.SCENARIOS[sim.scenarioIdx].name}`, "info");
+        }
+        render();
+      }
+    }, 250);
+  </script>
+</body>
+</html>

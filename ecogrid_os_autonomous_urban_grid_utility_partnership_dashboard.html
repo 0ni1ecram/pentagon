@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoGrid OS | Autonomous Smart-Grid & DQN Utility Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            slate: {
+              950: '#040812',
+              900: '#0A1120',
+              850: '#0F172A',
+              800: '#162036',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #040812;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Custom Executive Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #040812;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #10b981;
+    }
+
+    /* Custom Range Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #10b981;
+      border: 2px solid #040812;
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.55);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+      background: #34d399;
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #f59e0b;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
+    }
+    input[type="range"].cyan-slider::-webkit-slider-thumb {
+      background: #06b6d4;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.55);
+    }
+
+    /* Glassmorphism & Glow Cards */
+    .glass-panel {
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 17, 32, 0.94) 100%);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      backdrop-filter: blur(12px);
+    }
+    .emerald-glow {
+      box-shadow: 0 0 24px -6px rgba(16, 185, 129, 0.25);
+    }
+    .amber-glow {
+      box-shadow: 0 0 24px -6px rgba(245, 158, 11, 0.25);
+    }
+
+    /* Animated Pulse Dot */
+    @keyframes pulseRing {
+      0% { transform: scale(0.85); opacity: 0.9; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pulse-ring::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #10b981;
+      animation: pulseRing 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Banner (Replaces alert) -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300 translate-y-4 opacity-0">
+    <div class="glass-panel border-emerald-500/60 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 text-sm text-emerald-300">
+      <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+      <span id="toast-message">Action completed</span>
+    </div>
+  </div>
+
+  <!-- Top Executive Navigation Bar -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur-md">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 p-[1px] shadow-lg shadow-emerald-500/20">
+          <div class="w-full h-full bg-slate-950 rounded-[11px] flex items-center justify-center">
+            <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">EcoGrid <span class="text-emerald-400">OS</span></h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold uppercase tracking-wider bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              DQN-v4.2 Edge Core
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Autonomous Urban Smart-Grid &amp; Utility Orchestration Platform</p>
+        </div>
+      </div>
+
+      <!-- Primary Tab Switcher -->
+      <nav class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-800" role="tablist">
+        <button id="tab-btn-dqn" onclick="switchTab('dqn')" role="tab" aria-selected="true"
+          class="px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+          </svg>
+          <span>Live DQN Engine &amp; Telemetry</span>
+        </button>
+        <button id="tab-btn-pitch" onclick="switchTab('pitch')" role="tab" aria-selected="false"
+          class="px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200 border border-transparent">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Utility Partnership &amp; Monetization</span>
+        </button>
+      </nav>
+
+      <!-- Live Grid Status Pill -->
+      <div class="hidden xl:flex items-center gap-4 text-xs">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800">
+          <span class="relative flex h-2.5 w-2.5 pulse-ring">
+            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-400"></span>
+          </span>
+          <span class="text-slate-300 font-medium">Dubai Smart District Node #04</span>
+          <span class="text-slate-600">|</span>
+          <span id="header-clock" class="font-mono text-cyan-400">14:00 GST</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: LIVE DQN ENGINE & CONTINUOUS SENSOR SIMULATION                -->
+  <!-- ===================================================================== -->
+  <main id="view-dqn" class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Scenario Control Bar & Simulation Playback -->
+    <section class="glass-panel rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-mono uppercase tracking-wider text-slate-400 mr-1">Grid Scenarios:</span>
+        <button onclick="applyPreset('summer_peak')" id="preset-summer_peak"
+          class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/40 hover:bg-amber-500/25 transition flex items-center gap-1.5">
+          <span>☀️ Dubai Summer Peak (2 PM)</span>
+        </button>
+        <button onclick="applyPreset('solar_surplus')" id="preset-solar_surplus"
+          class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-emerald-500/40 hover:text-emerald-300 transition flex items-center gap-1.5">
+          <span>⚡ Midday Solar Surplus</span>
+        </button>
+        <button onclick="applyPreset('ev_surge')" id="preset-ev_surge"
+          class="preset-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800/80 text-slate-300 border border-slate-700 hover:border-cyan-500/40 hover:text-cyan-300 transition flex items-center gap-1.5">
+          <span>🚗 Evening EV Surge</span>
+        </button>
+      </div>
+
+      <!-- Auto-Cycle Live Simulation Controls -->
+      <div class="flex flex-wrap items-center gap-2.5 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-800">
+        <button id="btn-toggle-sim" onclick="toggleSimulation()"
+          class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
+          <svg id="icon-play-pause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+          </svg>
+          <span id="text-play-pause">Auto-Cycle: LIVE</span>
+        </button>
+
+        <div class="flex items-center bg-slate-900 rounded-lg border border-slate-800 p-0.5 text-xs font-mono">
+          <button onclick="setSimSpeed(1200)" id="speed-1x" class="px-2.5 py-1 rounded-md bg-slate-800 text-emerald-400 font-semibold">1x</button>
+          <button onclick="setSimSpeed(500)" id="speed-2x" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white">2x</button>
+          <button onclick="setSimSpeed(200)" id="speed-5x" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white">5x</button>
+        </div>
+
+        <button onclick="resetSimulationMetrics()"
+          class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+          Reset Episode
+        </button>
+      </div>
+    </section>
+
+    <!-- Top Live Financial & Grid Impact KPIs -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- KPI 1: Peak-Shaving Savings -->
+      <div class="glass-panel emerald-glow rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Real-Time Peak Savings</p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpi-savings-hr" class="text-2xl sm:text-3xl font-bold font-mono text-emerald-400">142.80</span>
+              <span class="text-xs font-mono text-slate-400">AED / hr</span>
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Projected Annual (Per Tower):</span>
+          <span id="kpi-savings-yr" class="font-mono font-semibold text-emerald-300">1,250,928 AED</span>
+        </div>
+      </div>
+
+      <!-- KPI 2: Peak Demand Reduction -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Peak Demand Shaved</p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpi-kw-shaved" class="text-2xl sm:text-3xl font-bold font-mono text-cyan-400">485.0</span>
+              <span class="text-xs font-mono text-slate-400">kW</span>
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Substation Stress Relief:</span>
+          <span id="kpi-load-relief" class="font-mono font-semibold text-cyan-300">-28.4% Peak Load</span>
+        </div>
+      </div>
+
+      <!-- KPI 3: Carbon Offset -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Annualized Carbon Offset</p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpi-co2" class="text-2xl sm:text-3xl font-bold font-mono text-teal-400">1,842</span>
+              <span class="text-xs font-mono text-slate-400">Tons CO₂e</span>
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Dubai Clean Energy Strategy:</span>
+          <span class="font-mono font-semibold text-teal-300">Scope 2 Verified</span>
+        </div>
+      </div>
+
+      <!-- KPI 4: Thermal Comfort & SLA -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Tenant Thermal Comfort SLA</p>
+            <div class="mt-2 flex items-baseline gap-2">
+              <span id="kpi-comfort" class="text-2xl sm:text-3xl font-bold font-mono text-amber-400">98.6%</span>
+              <span class="text-xs font-mono text-slate-400">ASHRAE-55</span>
+            </div>
+          </div>
+          <div class="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+          </div>
+        </div>
+        <div class="mt-3 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+          <span class="text-slate-400">Indoor Setpoint Band:</span>
+          <span id="kpi-indoor-temp" class="font-mono font-semibold text-slate-200">22.4°C (Target 22.5°C)</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 12-Column Grid: Continuous Sensor Inputs (Left 4) + DQN Neural Architecture & Q-Inference (Right 8) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- LEFT COLUMN (4 cols): Continuous State Vector Inputs s in R^5 -->
+      <div class="lg:col-span-4 glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-5">
+        <div>
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div>
+              <h2 class="text-base font-bold text-white flex items-center gap-2">
+                <span>Continuous Sensor Telemetry</span>
+              </h2>
+              <p class="text-xs text-slate-400 mt-0.5">Real-time state vector <span class="font-mono text-cyan-400">s ∈ ℝ⁵</span> normalized to <span class="font-mono">[0, 1]</span></p>
+            </div>
+            <span class="px-2 py-1 rounded bg-slate-900 border border-slate-700 font-mono text-[11px] text-emerald-400">
+              10 Hz IoT Bus
+            </span>
+          </div>
+
+          <div class="mt-5 space-y-5">
+            <!-- Sensor 1: Grid Tariff Rate -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="slider-tariff" class="font-medium text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <span>1. Grid Tariff Rate (DEWA Slab)</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <span id="badge-tariff" class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">PEAK</span>
+                  <span id="val-tariff" class="font-mono font-bold text-amber-400">0.44 AED/kWh</span>
+                </div>
+              </div>
+              <input id="slider-tariff" type="range" min="0.23" max="0.44" step="0.01" value="0.44" oninput="onSensorChange()" class="w-full amber-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0.23 (Off-Peak)</span>
+                <span>0.33 (Mid)</span>
+                <span>0.44 (Peak Fuel Surcharge)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 2: Solar Irradiance / PV Output -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="slider-solar" class="font-medium text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                  <span>2. Rooftop &amp; Facade Solar PV</span>
+                </label>
+                <span id="val-solar" class="font-mono font-bold text-emerald-400">82% (1.64 MW)</span>
+              </div>
+              <input id="slider-solar" type="range" min="0" max="100" step="1" value="82" oninput="onSensorChange()" class="w-full" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0% (Night)</span>
+                <span>50% (Haze)</span>
+                <span>100% (Clear Zenith)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 3: Outdoor Ambient Temp -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="slider-temp" class="font-medium text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                  <span>3. Outdoor Ambient Temperature</span>
+                </label>
+                <span id="val-temp" class="font-mono font-bold text-amber-300">45.0°C</span>
+              </div>
+              <input id="slider-temp" type="range" min="24" max="48" step="0.5" value="45" oninput="onSensorChange()" class="w-full amber-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>24°C (Winter)</span>
+                <span>36°C (Spring)</span>
+                <span>48°C (Extreme Heat)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 4: Thermal Energy Storage (TES) / Battery SoC -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="slider-soc" class="font-medium text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                  <span>4. Chilled-Water TES &amp; BESS SoC</span>
+                </label>
+                <span id="val-soc" class="font-mono font-bold text-cyan-400">74%</span>
+              </div>
+              <input id="slider-soc" type="range" min="0" max="100" step="1" value="74" oninput="onSensorChange()" class="w-full cyan-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0% (Depleted)</span>
+                <span>50% (Nominal)</span>
+                <span>100% (Full Reserve)</span>
+              </div>
+            </div>
+
+            <!-- Sensor 5: District Grid Load Stress -->
+            <div>
+              <div class="flex justify-between items-center text-xs mb-1.5">
+                <label for="slider-stress" class="font-medium text-slate-200 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                  <span>5. District Feeder Load Stress</span>
+                </label>
+                <span id="val-stress" class="font-mono font-bold text-rose-400">88%</span>
+              </div>
+              <input id="slider-stress" type="range" min="0" max="100" step="1" value="88" oninput="onSensorChange()" class="w-full amber-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+                <span>0% (Base Load)</span>
+                <span>50% (Moderate)</span>
+                <span>100% (Transformer Cap)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Normalized Input Tensor Vector Box -->
+        <div class="p-3.5 rounded-xl bg-slate-950/90 border border-slate-800/90">
+          <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+            <span>Normalized State Tensor s_t:</span>
+            <span class="text-emerald-400">float32[5]</span>
+          </div>
+          <div id="tensor-vector-display" class="font-mono text-xs text-cyan-300 tracking-tight overflow-x-auto whitespace-nowrap">
+            [1.00, 0.82, 0.88, 0.74, 0.88]
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN (8 cols): Deep Q-Network (DQN) Neural Architecture & Live Q-Value Inference -->
+      <div class="lg:col-span-8 glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-5">
+        <!-- Header & Hyperparameters -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <span>Deep Q-Network (DQN) Policy Inference Engine</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                Bellman Double-DQN
+              </span>
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Approximating <span class="font-mono text-slate-200">Q*(s, a) = ℝ[R + γ max_a' Q(s', a')]</span> across continuous building &amp; EV telemetry
+            </p>
+          </div>
+
+          <!-- RL Hyperparameter Badges -->
+          <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+            <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">ε-Greedy:</span>
+              <span id="dqn-epsilon" class="text-emerald-400 font-bold ml-1">0.042</span>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">γ (Gamma):</span>
+              <span class="text-cyan-400 font-bold ml-1">0.95</span>
+            </div>
+            <div class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">
+              <span class="text-slate-400">Replay Buffer:</span>
+              <span id="dqn-buffer" class="text-amber-400 font-bold ml-1">48,920 / 50k</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Visual Neural Network Forward-Pass Canvas -->
+        <div class="relative rounded-xl bg-slate-950/90 border border-slate-800/80 p-3">
+          <div class="flex flex-wrap items-center justify-between text-[11px] font-mono text-slate-400 mb-2 px-1">
+            <span>Input Layer: s ∈ ℝ⁵</span>
+            <span class="text-cyan-400">Hidden 1: Dense(64, ReLU)</span>
+            <span class="text-cyan-400">Hidden 2: Dense(64, ReLU)</span>
+            <span class="text-emerald-400">Output Head: Q(s, a₁..₄)</span>
+          </div>
+          <div class="w-full h-56 sm:h-64 relative">
+            <canvas id="nn-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- 4 Discrete Super App Action Q-Value Cards -->
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+              Live Action Q-Value Distribution <span class="font-mono text-emerald-400 ml-1">(argmax_a Q(s,a))</span>
+            </span>
+            <span id="td-error-badge" class="text-[11px] font-mono text-slate-400">
+              Bellman TD-Loss: <span class="text-emerald-400 font-semibold">0.0184</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3" id="action-cards-container">
+            <!-- Action 0 -->
+            <div id="action-card-0" class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 transition-all duration-300">
+              <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                <span class="text-slate-400">ACTION a₀</span>
+                <span id="action-badge-0" class="hidden px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[10px]">OPTIMAL</span>
+              </div>
+              <h3 class="text-xs font-bold text-slate-100 leading-snug">Standard Grid Import</h3>
+              <p class="text-[11px] text-slate-400 mt-1">Direct utility draw; zero storage dispatch</p>
+              <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-baseline justify-between">
+                <span class="text-[10px] font-mono text-slate-500">Q(s, a₀)</span>
+                <span id="q-val-0" class="font-mono text-base font-bold text-slate-300">+12.4</span>
+              </div>
+            </div>
+
+            <!-- Action 1 -->
+            <div id="action-card-1" class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 transition-all duration-300">
+              <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                <span class="text-slate-400">ACTION a₁</span>
+                <span id="action-badge-1" class="hidden px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[10px]">OPTIMAL</span>
+              </div>
+              <h3 class="text-xs font-bold text-slate-100 leading-snug">Shift Chiller to Solar/TES</h3>
+              <p class="text-[11px] text-slate-400 mt-1">Decouple HVAC compressor via ice/chilled tank</p>
+              <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-baseline justify-between">
+                <span class="text-[10px] font-mono text-slate-500">Q(s, a₁)</span>
+                <span id="q-val-1" class="font-mono text-base font-bold text-emerald-400">+94.2</span>
+              </div>
+            </div>
+
+            <!-- Action 2 -->
+            <div id="action-card-2" class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 transition-all duration-300">
+              <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                <span class="text-slate-400">ACTION a₂</span>
+                <span id="action-badge-2" class="hidden px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[10px]">OPTIMAL</span>
+              </div>
+              <h3 class="text-xs font-bold text-slate-100 leading-snug">V2G Discharge &amp; EV Throttle</h3>
+              <p class="text-[11px] text-slate-400 mt-1">Export BESS/EV power &amp; shed non-critical load</p>
+              <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-baseline justify-between">
+                <span class="text-[10px] font-mono text-slate-500">Q(s, a₂)</span>
+                <span id="q-val-2" class="font-mono text-base font-bold text-cyan-400">+88.7</span>
+              </div>
+            </div>
+
+            <!-- Action 3 -->
+            <div id="action-card-3" class="rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 transition-all duration-300">
+              <div class="flex items-center justify-between text-[11px] font-mono mb-1">
+                <span class="text-slate-400">ACTION a₃</span>
+                <span id="action-badge-3" class="hidden px-1.5 py-0.5 rounded bg-emerald-500 text-slate-950 font-bold text-[10px]">OPTIMAL</span>
+              </div>
+              <h3 class="text-xs font-bold text-slate-100 leading-snug">Pre-Cool &amp; Max Storage Charge</h3>
+              <p class="text-[11px] text-slate-400 mt-1">Sub-cool thermal mass &amp; top-up BESS/TES</p>
+              <div class="mt-3 pt-2 border-t border-slate-800/80 flex items-baseline justify-between">
+                <span class="text-[10px] font-mono text-slate-500">Q(s, a₃)</span>
+                <span id="q-val-3" class="font-mono text-base font-bold text-slate-300">+31.0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Row: Real-Time Cumulative Cost Chart + Autonomous Dispatch Audit Feed -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Dual-Line Cumulative Cost Chart (7 cols) -->
+      <div class="lg:col-span-7 glass-panel rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-base font-bold text-white">Cumulative Energy Expenditure: Baseline vs. EcoGrid DQN</h2>
+            <p class="text-xs text-slate-400">Live episode cost trajectory (AED) demonstrating peak-tariff arbitrage</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs font-mono">
+            <span class="flex items-center gap-1.5 text-amber-400">
+              <span class="w-3 h-0.5 bg-amber-400 inline-block"></span> Unoptimized Grid
+            </span>
+            <span class="flex items-center gap-1.5 text-emerald-400">
+              <span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> EcoGrid DQN
+            </span>
+          </div>
+        </div>
+
+        <div class="w-full h-60 relative bg-slate-950/80 rounded-xl border border-slate-800/80 p-2">
+          <canvas id="cost-chart-canvas" class="w-full h-full block"></canvas>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800/80 gap-2">
+          <div>Episode Net Savings: <span id="episode-net-savings" class="font-mono font-bold text-emerald-400">+2,410.50 AED</span></div>
+          <div>Bellman Convergence: <span id="td-sparkline-val" class="font-mono text-cyan-400">99.2% Policy Stability</span></div>
+        </div>
+      </div>
+
+      <!-- Autonomous Dispatch Audit Feed (5 cols) -->
+      <div class="lg:col-span-5 glass-panel rounded-2xl p-5 flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+          <div>
+            <h2 class="text-base font-bold text-white">Autonomous Dispatch Audit Log</h2>
+            <p class="text-xs text-slate-400">Cryptographically signed edge-controller decisions</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono text-[10px]">
+            LIVE STREAM
+          </span>
+        </div>
+
+        <div id="audit-log-feed" class="mt-3 space-y-2.5 overflow-y-auto max-h-64 pr-1 font-mono text-xs">
+          <!-- Populated dynamically by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: UTILITY PARTNERSHIP & MONETIZATION SIMULATOR (EXECUTIVE TAB)  -->
+  <!-- ===================================================================== -->
+  <main id="view-pitch" class="hidden flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Executive Pitch Hero Banner -->
+    <section class="glass-panel emerald-glow rounded-2xl p-6 relative overflow-hidden">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+        <div class="max-w-3xl">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono mb-3">
+            <span>UTILITY B2B2C JOINT-VENTURE &amp; VPP MODEL</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">
+            Turning Urban Buildings into an Autonomous <span class="text-emerald-400">Virtual Power Plant</span>
+          </h2>
+          <p class="text-sm text-slate-300 mt-2 leading-relaxed">
+            EcoGrid OS aligns utility grid stability with commercial &amp; residential tenant savings. By deploying our edge DQN controller across smart meters, chillers, and EV chargers, utilities defer multi-million AED substation CapEx while sharing recurring SaaS and peak-shaving upside.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap sm:flex-nowrap gap-3 shrink-0">
+          <button onclick="copyPitchSummary()"
+            class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs sm:text-sm transition flex items-center gap-2 shadow-lg shadow-emerald-500/20">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>Copy Board Pitch Summary</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Monetization Streams Architecture -->
+    <section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <!-- Stream 1 -->
+      <div class="glass-panel rounded-2xl p-5 border-t-2 border-t-emerald-400 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs font-mono text-emerald-400 mb-2">
+            <span>STREAM 01 • B2B SAAS</span>
+            <span id="stream1-share" class="px-2 py-0.5 rounded bg-emerald-500/15">38% of ARR</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Demand-Response &amp; Peak-Shaving SaaS</h3>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            Recurring per-tower &amp; per-smart-meter enterprise license paid by utility partners and master developers for automated HVAC/TES orchestration.
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-baseline justify-between">
+          <span class="text-xs text-slate-400">Projected Annual:</span>
+          <span id="stream1-val" class="font-mono text-base font-bold text-emerald-400">14.40M AED</span>
+        </div>
+      </div>
+
+      <!-- Stream 2 -->
+      <div class="glass-panel rounded-2xl p-5 border-t-2 border-t-cyan-400 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs font-mono text-cyan-400 mb-2">
+            <span>STREAM 02 • PERFORMANCE</span>
+            <span id="stream2-share" class="px-2 py-0.5 rounded bg-cyan-500/15">34% of ARR</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Shared Savings Performance Split</h3>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            Zero-CapEx ESCO-style onboarding: EcoGrid retains a configurable percentage of verified peak-tariff electricity bill reductions.
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-baseline justify-between">
+          <span class="text-xs text-slate-400">Projected Annual:</span>
+          <span id="stream2-val" class="font-mono text-base font-bold text-cyan-400">12.85M AED</span>
+        </div>
+      </div>
+
+      <!-- Stream 3 -->
+      <div class="glass-panel rounded-2xl p-5 border-t-2 border-t-amber-400 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs font-mono text-amber-400 mb-2">
+            <span>STREAM 03 • GRID CAPACITY</span>
+            <span id="stream3-share" class="px-2 py-0.5 rounded bg-amber-500/15">18% of ARR</span>
+          </div>
+          <h3 class="text-base font-bold text-white">Virtual Power Plant (VPP) Aggregation</h3>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            Monetizing dispatchable megawatts (MW) of synchronized battery &amp; chiller curtailment during extreme summer grid stress events.
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-baseline justify-between">
+          <span class="text-xs text-slate-400">Projected Annual:</span>
+          <span id="stream3-val" class="font-mono text-base font-bold text-amber-400">6.80M AED</span>
+        </div>
+      </div>
+
+      <!-- Stream 4 -->
+      <div class="glass-panel rounded-2xl p-5 border-t-2 border-t-teal-400 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between text-xs font-mono text-teal-400 mb-2">
+            <span>STREAM 04 • FINTECH / P2P</span>
+            <span id="stream4-share" class="px-2 py-0.5 rounded bg-teal-500/15">10% of ARR</span>
+          </div>
+          <h3 class="text-base font-bold text-white">P2P Solar &amp; EV Super-App Take-Rate</h3>
+          <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+            2.5% transaction take-rate on community rooftop solar micro-trading, dynamic EV charging sessions, and carbon-credit settlements.
+          </p>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-800 flex items-baseline justify-between">
+          <span class="text-xs text-slate-400">Projected Annual:</span>
+          <span id="stream4-val" class="font-mono text-base font-bold text-teal-400">3.75M AED</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Utility Scale & Unit Economics Calculator -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Left 5 Cols: Partnership Sliders -->
+      <div class="lg:col-span-5 glass-panel rounded-2xl p-5 space-y-5">
+        <div class="pb-3 border-b border-slate-800">
+          <h3 class="text-base font-bold text-white">Utility Deployment &amp; Unit Economics Simulator</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Model fleet rollout across commercial districts &amp; smart residential communities</p>
+        </div>
+
+        <div class="space-y-5">
+          <!-- Commercial Towers -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="calc-towers" class="font-medium text-slate-200">Commercial &amp; Mixed-Use Towers</label>
+              <span id="calc-towers-val" class="font-mono font-bold text-emerald-400">120 Towers</span>
+            </div>
+            <input id="calc-towers" type="range" min="10" max="500" step="10" value="120" oninput="updateMonetizationModel()" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+              <span>10 (Pilot)</span>
+              <span>250 (District)</span>
+              <span>500 (City-Wide)</span>
+            </div>
+          </div>
+
+          <!-- Residential Smart Units -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="calc-homes" class="font-medium text-slate-200">Connected Residential Smart Meters</label>
+              <span id="calc-homes-val" class="font-mono font-bold text-cyan-400">15,000 Units</span>
+            </div>
+            <input id="calc-homes" type="range" min="1000" max="50000" step="1000" value="15000" oninput="updateMonetizationModel()" class="w-full cyan-slider" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+              <span>1,000</span>
+              <span>25,000</span>
+              <span>50,000</span>
+            </div>
+          </div>
+
+          <!-- Peak Tariff Spread -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="calc-spread" class="font-medium text-slate-200">Peak vs. Off-Peak Tariff Spread</label>
+              <span id="calc-spread-val" class="font-mono font-bold text-amber-400">0.21 AED/kWh</span>
+            </div>
+            <input id="calc-spread" type="range" min="0.10" max="0.40" step="0.01" value="0.21" oninput="updateMonetizationModel()" class="w-full amber-slider" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+              <span>0.10 AED</span>
+              <span>0.25 AED</span>
+              <span>0.40 AED</span>
+            </div>
+          </div>
+
+          <!-- EcoGrid Performance Share % -->
+          <div>
+            <div class="flex justify-between text-xs mb-1.5">
+              <label for="calc-revshare" class="font-medium text-slate-200">EcoGrid Shared-Savings Take-Rate</label>
+              <span id="calc-revshare-val" class="font-mono font-bold text-emerald-300">25%</span>
+            </div>
+            <input id="calc-revshare" type="range" min="10" max="40" step="1" value="25" oninput="updateMonetizationModel()" class="w-full" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1">
+              <span>10% (Utility-Heavy)</span>
+              <span>25% (Balanced JV)</span>
+              <span>40% (ESCO Max)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Unit Economics Summary Strip -->
+        <div class="grid grid-cols-3 gap-2.5 pt-3 border-t border-slate-800 text-center">
+          <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+            <div class="text-[10px] font-mono text-slate-400">GROSS MARGIN</div>
+            <div class="text-sm font-mono font-bold text-emerald-400 mt-0.5">82.4%</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+            <div class="text-[10px] font-mono text-slate-400">PAYBACK PERIOD</div>
+            <div id="calc-payback" class="text-sm font-mono font-bold text-cyan-400 mt-0.5">4.2 Mos</div>
+          </div>
+          <div class="p-2.5 rounded-xl bg-slate-950/90 border border-slate-800">
+            <div class="text-[10px] font-mono text-slate-400">LTV / CAC</div>
+            <div class="text-sm font-mono font-bold text-amber-400 mt-0.5">9.4x</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right 7 Cols: Executive KPI Cards + 5-Year ARR Projection Chart -->
+      <div class="lg:col-span-7 glass-panel rounded-2xl p-5 flex flex-col justify-between space-y-5">
+        <!-- Top Headline Metrics -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-xl bg-slate-950/90 border border-emerald-500/30">
+            <span class="text-[11px] font-mono uppercase text-slate-400">EcoGrid Year-1 ARR</span>
+            <div id="pitch-arr" class="text-xl sm:text-2xl font-mono font-bold text-emerald-400 mt-1">37.80M AED</div>
+            <span class="text-[11px] text-slate-400">~$10.29M USD Equivalent</span>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950/90 border border-cyan-500/30">
+            <span class="text-[11px] font-mono uppercase text-slate-400">Utility CapEx Deferral</span>
+            <div id="pitch-capex" class="text-xl sm:text-2xl font-mono font-bold text-cyan-400 mt-1">118.5M AED</div>
+            <span id="pitch-vpp-mw" class="text-[11px] text-slate-400">68.4 MW Dispatchable VPP</span>
+          </div>
+
+          <div class="p-4 rounded-xl bg-slate-950/90 border border-amber-500/30">
+            <span class="text-[11px] font-mono uppercase text-slate-400">Net Customer Bill Saved</span>
+            <div id="pitch-customer-saved" class="text-xl sm:text-2xl font-mono font-bold text-amber-400 mt-1">38.55M AED</div>
+            <span class="text-[11px] text-slate-400">Avg. 21.8% Peak Bill Drop</span>
+          </div>
+        </div>
+
+        <!-- 5-Year Revenue Trajectory Canvas -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h3 class="text-sm font-bold text-white">5-Year Utility Partnership ARR Projection (AED Millions)</h3>
+              <p class="text-xs text-slate-400">Stacked recurring revenue across SaaS, Shared Savings, VPP &amp; P2P Transactions</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+              <span class="flex items-center gap-1 text-emerald-400"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>SaaS</span>
+              <span class="flex items-center gap-1 text-cyan-400"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-500"></span>Savings Split</span>
+              <span class="flex items-center gap-1 text-amber-400"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>VPP &amp; P2P</span>
+            </div>
+          </div>
+
+          <div class="w-full h-56 bg-slate-950/85 rounded-xl border border-slate-800/80 p-3">
+            <canvas id="arr-chart-canvas" class="w-full h-full block"></canvas>
+          </div>
+        </div>
+
+        <!-- Copyable Board Pitch Box -->
+        <div class="p-4 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <p id="pitch-executive-text" class="text-xs text-slate-300 leading-relaxed font-mono">
+            "Deploying EcoGrid OS across 120 towers &amp; 15,000 homes unlocks 68.4 MW of VPP capacity, defers 118.5M AED in grid CapEx, and generates 37.80M AED Year-1 ARR."
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. APPLICATION STATE & CONTINUOUS DQN ENGINE PARAMETERS
+    // =========================================================================
+    const state = {
+      activeTab: 'dqn',
+      simRunning: true,
+      simSpeedMs: 1200,
+      simTimer: null,
+      tickCount: 0,
+      simHour: 14.0, // Starts at 14:00 (2 PM Dubai Peak)
+      // Continuous Sensor Vector s in R^5
+      sensors: {
+        tariff: 0.44,   // 0.23 - 0.44 AED/kWh
+        solar: 82,      // 0 - 100%
+        temp: 45.0,     // 24 - 48 C
+        soc: 74,        // 0 - 100%
+        stress: 88      // 0 - 100%
+      },
+      // DQN Inference Outputs
+      qValues: [12.4, 94.2, 88.7, 31.0],
+      optimalAction: 1,
+      epsilon: 0.042,
+      replayBuffer: 48920,
+      tdLoss: 0.0184,
+      // Cumulative Cost History for Dual-Line Chart
+      baselineCostHistory: [],
+      dqnCostHistory: [],
+      cumulativeBaselineAED: 0,
+      cumulativeDqnAED: 0,
+      // Neural network animation phase
+      nnPulsePhase: 0
+    };
+
+    const ACTION_NAMES = [
+      'Standard Grid Import',
+      'Shift Chiller to Solar/TES Mode',
+      'V2G Discharge & EV Throttle',
+      'Pre-Cool & Max Storage Charge'
+    ];
+
+    const ACTION_SHORT = [
+      'Grid Import',
+      'Solar/TES Chiller',
+      'V2G & EV Throttle',
+      'Pre-Cool & Charge'
+    ];
+
+    // Initialize realistic starting history (24 data points)
+    function seedInitialHistory() {
+      state.baselineCostHistory = [];
+      state.dqnCostHistory = [];
+      let b = 420;
+      let d = 310;
+      for (let i = 0; i < 24; i++) {
+        b += 145 + Math.sin(i * 0.4) * 28;
+        d += 82 + Math.sin(i * 0.4) * 16;
+        state.baselineCostHistory.push(b);
+        state.dqnCostHistory.push(d);
+      }
+      state.cumulativeBaselineAED = b;
+      state.cumulativeDqnAED = d;
+    }
+
+    // =========================================================================
+    // 2. TAB SWITCHING & TOAST FEEDBACK
+    // =========================================================================
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const viewDqn = document.getElementById('view-dqn');
+      const viewPitch = document.getElementById('view-pitch');
+      const btnDqn = document.getElementById('tab-btn-dqn');
+      const btnPitch = document.getElementById('tab-btn-pitch');
+
+      if (tab === 'dqn') {
+        viewDqn.classList.remove('hidden');
+        viewPitch.classList.add('hidden');
+        btnDqn.className = 'px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 shadow-sm';
+        btnPitch.className = 'px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200 border border-transparent';
+        resizeAllCanvases();
+      } else {
+        viewDqn.classList.add('hidden');
+        viewPitch.classList.remove('hidden');
+        btnPitch.className = 'px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 bg-cyan-500/15 text-cyan-300 border border-cyan-500/40 shadow-sm';
+        btnDqn.className = 'px-3.5 sm:px-5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 text-slate-400 hover:text-slate-200 border border-transparent';
+        updateMonetizationModel();
+        resizeAllCanvases();
+      }
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      const text = document.getElementById('toast-message');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        banner.classList.remove('translate-y-4', 'opacity-0');
+      });
+      setTimeout(() => {
+        banner.classList.add('translate-y-4', 'opacity-0');
+        setTimeout(() => banner.classList.add('hidden'), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. CONTINUOUS DQN FORWARD PASS & REWARD PHYSICS ENGINE
+    // =========================================================================
+    function computeDQNInference() {
+      const { tariff, solar, temp, soc, stress } = state.sensors;
+
+      // Normalize inputs s in [0, 1]^5
+      const sTariff = (tariff - 0.23) / (0.44 - 0.23); // 0 = off-peak, 1 = peak
+      const sSolar = solar / 100;
+      const sTemp = (temp - 24) / (48 - 24);
+      const sSoc = soc / 100;
+      const sStress = stress / 100;
+
+      // Update normalized tensor display
+      document.getElementById('tensor-vector-display').textContent =
+        `[${sTariff.toFixed(2)}, ${sSolar.toFixed(2)}, ${sTemp.toFixed(2)}, ${sSoc.toFixed(2)}, ${sStress.toFixed(2)}]`;
+
+      // Simulated 2-Layer Dense(64, ReLU) -> Output(4) Q-Value Approximation
+      // Designed to reflect realistic Bellman discounted expected return (AED/hr equivalent)
+      const q0_grid = 28.0 - (sTariff * 32.0) - (sStress * 18.0) + ((1 - sTariff) * 14.0);
+
+      const q1_solarTes = 32.0
+        + (sTariff * 46.0)
+        + (sSolar * 34.0)
+        + (sTemp * 22.0)
+        + (sSoc * 18.0)
+        - (sSoc < 0.15 ? 45.0 : 0);
+
+      const q2_v2gDischarge = 22.0
+        + (sTariff * 44.0)
+        + (sStress * 38.0)
+        + (sSoc * 32.0)
+        - (sSoc < 0.25 ? 55.0 : 0);
+
+      const q3_preCoolCharge = 26.0
+        + ((1 - sTariff) * 48.0)
+        + (sSolar * 36.0)
+        + ((1 - sSoc) * 28.0)
+        - (sStress * 25.0);
+
+      state.qValues = [
+        Number(q0_grid.toFixed(1)),
+        Number(q1_solarTes.toFixed(1)),
+        Number(q2_v2gDischarge.toFixed(1)),
+        Number(q3_preCoolCharge.toFixed(1))
+      ];
+
+      // Determine argmax_a Q(s, a)
+      let maxIdx = 0;
+      for (let i = 1; i < state.qValues.length; i++) {
+        if (state.qValues[i] > state.qValues[maxIdx]) {
+          maxIdx = i;
+        }
+      }
+      state.optimalAction = maxIdx;
+
+      // Calculate Real-Time Financial & Grid KPIs based on optimal dispatch
+      const baselineHourlyCost = (420 + sTemp * 380 + sStress * 210) * tariff; // AED/hr for a major commercial tower
+      const savingsFraction = maxIdx === 0 ? 0.04 : (0.24 + sTariff * 0.14 + sSolar * 0.08);
+      const hourlySavings = Math.max(18.5, baselineHourlyCost * savingsFraction);
+      const annualSavings = hourlySavings * 8760;
+
+      const kwShaved = Math.round(140 + (maxIdx === 1 || maxIdx === 2 ? 345 * (0.5 + 0.5 * sTariff) : 85));
+      const loadReliefPct = ((kwShaved / 1700) * 100).toFixed(1);
+      const annualCo2 = Math.round((kwShaved * 8760 * 0.42) / 1000); // Dubai grid emission factor ~0.42 kg CO2/kWh
+      const comfortScore = Math.min(99.8, Math.max(96.2, 99.4 - (sTemp * 0.9) + (sSoc * 0.4))).toFixed(1);
+      const indoorTemp = (22.1 + sTemp * 0.5).toFixed(1);
+
+      // Update DOM KPIs
+      document.getElementById('kpi-savings-hr').textContent = hourlySavings.toFixed(2);
+      document.getElementById('kpi-savings-yr').textContent = `${Math.round(annualSavings).toLocaleString()} AED`;
+      document.getElementById('kpi-kw-shaved').textContent = kwShaved.toFixed(1);
+      document.getElementById('kpi-load-relief').textContent = `-${loadReliefPct}% Peak Load`;
+      document.getElementById('kpi-co2').textContent = annualCo2.toLocaleString();
+      document.getElementById('kpi-comfort').textContent = `${comfortScore}%`;
+      document.getElementById('kpi-indoor-temp').textContent = `${indoorTemp}°C (Target 22.5°C)`;
+
+      // Update Q-Value Action Cards
+      for (let i = 0; i < 4; i++) {
+        const card = document.getElementById(`action-card-${i}`);
+        const badge = document.getElementById(`action-badge-${i}`);
+        const valEl = document.getElementById(`q-val-${i}`);
+        const qVal = state.qValues[i];
+        valEl.textContent = (qVal >= 0 ? `+${qVal.toFixed(1)}` : qVal.toFixed(1));
+
+        if (i === maxIdx) {
+          card.className = 'rounded-xl p-3.5 bg-emerald-950/40 border-2 border-emerald-400 shadow-lg shadow-emerald-500/15 transition-all duration-300 transform -translate-y-0.5';
+          badge.classList.remove('hidden');
+          valEl.className = 'font-mono text-base font-bold text-emerald-400';
+        } else {
+          card.className = 'rounded-xl p-3.5 bg-slate-900/90 border border-slate-800 transition-all duration-300 opacity-80';
+          badge.classList.add('hidden');
+          valEl.className = 'font-mono text-base font-bold text-slate-300';
+        }
+      }
+
+      return { baselineHourlyCost, hourlySavings };
+    }
+
+    // =========================================================================
+    // 4. SENSOR SLIDERS & SCENARIO PRESETS
+    // =========================================================================
+    function syncSensorUI() {
+      const { tariff, solar, temp, soc, stress } = state.sensors;
+      document.getElementById('slider-tariff').value = tariff;
+      document.getElementById('slider-solar').value = solar;
+      document.getElementById('slider-temp').value = temp;
+      document.getElementById('slider-soc').value = soc;
+      document.getElementById('slider-stress').value = stress;
+
+      document.getElementById('val-tariff').textContent = `${tariff.toFixed(2)} AED/kWh`;
+      const tariffBadge = document.getElementById('badge-tariff');
+      if (tariff >= 0.38) {
+        tariffBadge.textContent = 'PEAK SLAB';
+        tariffBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30';
+      } else if (tariff >= 0.30) {
+        tariffBadge.textContent = 'MID SLAB';
+        tariffBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+      } else {
+        tariffBadge.textContent = 'OFF-PEAK';
+        tariffBadge.className = 'px-1.5 py-0.5 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+      }
+
+      const mwOut = ((solar / 100) * 2.0).toFixed(2);
+      document.getElementById('val-solar').textContent = `${Math.round(solar)}% (${mwOut} MW)`;
+      document.getElementById('val-temp').textContent = `${temp.toFixed(1)}°C`;
+      document.getElementById('val-soc').textContent = `${Math.round(soc)}%`;
+      document.getElementById('val-stress').textContent = `${Math.round(stress)}%`;
+    }
+
+    function onSensorChange() {
+      state.sensors.tariff = parseFloat(document.getElementById('slider-tariff').value);
+      state.sensors.solar = parseFloat(document.getElementById('slider-solar').value);
+      state.sensors.temp = parseFloat(document.getElementById('slider-temp').value);
+      state.sensors.soc = parseFloat(document.getElementById('slider-soc').value);
+      state.sensors.stress = parseFloat(document.getElementById('slider-stress').value);
+
+      syncSensorUI();
+      computeDQNInference();
+    }
+
+    function applyPreset(presetName) {
+      if (presetName === 'summer_peak') {
+        state.sensors = { tariff: 0.44, solar: 84, temp: 46.0, soc: 76, stress: 91 };
+        state.simHour = 14.0;
+        showToast('Loaded Scenario: Dubai Summer Peak (2 PM • 46°C • Peak Tariff)');
+      } else if (presetName === 'solar_surplus') {
+        state.sensors = { tariff: 0.25, solar: 96, temp: 37.5, soc: 34, stress: 42 };
+        state.simHour = 11.5;
+        showToast('Loaded Scenario: Midday Solar Surplus (Charging TES & BESS)');
+      } else if (presetName === 'ev_surge') {
+        state.sensors = { tariff: 0.41, solar: 8, temp: 36.0, soc: 82, stress: 89 };
+        state.simHour = 19.5;
+        showToast('Loaded Scenario: Evening EV Surge (V2G Discharge Active)');
+      }
+
+      syncSensorUI();
+      const res = computeDQNInference();
+      appendAuditLog(res.hourlySavings);
+    }
+
+    // =========================================================================
+    // 5. LIVE SIMULATION LOOP & AUDIT FEED
+    // =========================================================================
+    function formatSimClock(hourFloat) {
+      const h = Math.floor(hourFloat) % 24;
+      const m = Math.floor((hourFloat % 1) * 60);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')} GST`;
+    }
+
+    function stepSimulation() {
+      state.tickCount++;
+      state.simHour = (state.simHour + 0.25) % 24; // Advance 15 mins per tick
+      document.getElementById('header-clock').textContent = formatSimClock(state.simHour);
+
+      // Diurnal environmental curve simulation
+      const hour = state.simHour;
+      const solarCurve = Math.max(0, Math.sin(((hour - 6) / 12) * Math.PI)) * 95;
+      const tempCurve = 29 + Math.max(0, Math.sin(((hour - 8) / 14) * Math.PI)) * 17.5;
+      const isPeakWindow = (hour >= 12 && hour <= 17) || (hour >= 19 && hour <= 22);
+      const targetTariff = isPeakWindow ? 0.44 : (hour >= 8 && hour < 12 ? 0.32 : 0.24);
+      const stressCurve = isPeakWindow ? 84 + Math.sin(state.tickCount) * 8 : 45 + Math.cos(state.tickCount) * 10;
+
+      // Smoothly drift sensors toward diurnal curve
+      state.sensors.solar = Math.min(100, Math.max(0, state.sensors.solar * 0.7 + solarCurve * 0.3));
+      state.sensors.temp = Math.min(48, Math.max(24, state.sensors.temp * 0.75 + tempCurve * 0.25));
+      state.sensors.tariff = Number((state.sensors.tariff * 0.65 + targetTariff * 0.35).toFixed(2));
+      state.sensors.stress = Math.min(100, Math.max(10, state.sensors.stress * 0.7 + stressCurve * 0.3));
+
+      // Adjust SoC based on chosen action
+      if (state.optimalAction === 3) {
+        state.sensors.soc = Math.min(100, state.sensors.soc + 3.5);
+      } else if (state.optimalAction === 1 || state.optimalAction === 2) {
+        state.sensors.soc = Math.max(12, state.sensors.soc - 2.2);
+      }
+
+      syncSensorUI();
+      const { baselineHourlyCost, hourlySavings } = computeDQNInference();
+
+      // Update Replay Buffer & TD Loss telemetry
+      state.replayBuffer = Math.min(50000, state.replayBuffer + 12);
+      state.tdLoss = Math.max(0.0085, 0.0184 * Math.exp(-state.tickCount * 0.004) + (Math.random() * 0.002));
+      document.getElementById('dqn-buffer').textContent = `${state.replayBuffer.toLocaleString()} / 50k`;
+      document.getElementById('td-error-badge').innerHTML =
+        `Bellman TD-Loss: <span class="text-emerald-400 font-semibold">${state.tdLoss.toFixed(4)}</span>`;
+
+      // Update Cumulative Cost Series
+      const stepBaseline = baselineHourlyCost * 0.25;
+      const stepDqn = Math.max(5, (baselineHourlyCost - hourlySavings) * 0.25);
+      state.cumulativeBaselineAED += stepBaseline;
+      state.cumulativeDqnAED += stepDqn;
+
+      state.baselineCostHistory.push(state.cumulativeBaselineAED);
+      state.dqnCostHistory.push(state.cumulativeDqnAED);
+      if (state.baselineCostHistory.length > 30) {
+        state.baselineCostHistory.shift();
+        state.dqnCostHistory.shift();
+      }
+
+      const netSaved = state.cumulativeBaselineAED - state.cumulativeDqnAED;
+      document.getElementById('episode-net-savings').textContent = `+${netSaved.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} AED`;
+
+      drawCostChart();
+      appendAuditLog(hourlySavings);
+    }
+
+    function appendAuditLog(hourlySavings) {
+      const feed = document.getElementById('audit-log-feed');
+      const actIdx = state.optimalAction;
+      const qMax = state.qValues[actIdx].toFixed(1);
+      const timeStr = formatSimClock(state.simHour);
+
+      const badgeColors = [
+        'text-slate-300 bg-slate-800 border-slate-700',
+        'text-emerald-300 bg-emerald-500/15 border-emerald-500/30',
+        'text-cyan-300 bg-cyan-500/15 border-cyan-500/30',
+        'text-amber-300 bg-amber-500/15 border-amber-500/30'
+      ];
+
+      const row = document.createElement('div');
+      row.className = 'p-2.5 rounded-xl bg-slate-950/90 border border-slate-800/90 flex items-center justify-between gap-2 transition-all';
+      row.innerHTML = `
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-slate-500 text-[10px]">[${timeStr}]</span>
+            <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold ${badgeColors[actIdx]}">
+              ${ACTION_SHORT[actIdx]}
+            </span>
+          </div>
+          <div class="text-[11px] text-slate-400 mt-1 truncate">
+            Q*=${qMax} • Tariff ${state.sensors.tariff.toFixed(2)} • SoC ${Math.round(state.sensors.soc)}%
+          </div>
+        </div>
+        <div class="text-right shrink-0">
+          <div class="text-emerald-400 font-bold text-xs">+${hourlySavings.toFixed(1)} AED/h</div>
+          <div class="text-[10px] text-slate-500">0x${Math.floor(1000 + Math.random() * 9000).toString(16)}</div>
+        </div>
+      `;
+
+      feed.prepend(row);
+      while (feed.children.length > 14) {
+        feed.removeChild(feed.lastChild);
+      }
+    }
+
+    function toggleSimulation() {
+      state.simRunning = !state.simRunning;
+      const btn = document.getElementById('btn-toggle-sim');
+      const label = document.getElementById('text-play-pause');
+
+      if (state.simRunning) {
+        btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20';
+        label.textContent = 'Auto-Cycle: LIVE';
+        startSimTimer();
+      } else {
+        btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 hover:bg-amber-500/30 transition flex items-center gap-1.5';
+        label.textContent = 'Auto-Cycle: PAUSED';
+        clearInterval(state.simTimer);
+      }
+    }
+
+    function setSimSpeed(ms) {
+      state.simSpeedMs = ms;
+      ['1x', '2x', '5x'].forEach(sp => {
+        document.getElementById(`speed-${sp}`).className = 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white';
+      });
+      const activeId = ms === 1200 ? 'speed-1x' : (ms === 500 ? 'speed-2x' : 'speed-5x');
+      document.getElementById(activeId).className = 'px-2.5 py-1 rounded-md bg-slate-800 text-emerald-400 font-semibold';
+
+      if (state.simRunning) {
+        startSimTimer();
+      }
+    }
+
+    function startSimTimer() {
+      clearInterval(state.simTimer);
+      state.simTimer = setInterval(stepSimulation, state.simSpeedMs);
+    }
+
+    function resetSimulationMetrics() {
+      seedInitialHistory();
+      state.tickCount = 0;
+      drawCostChart();
+      showToast('Episode telemetry reset to baseline');
+    }
+
+    // =========================================================================
+    // 6. HTML5 CANVAS VISUALIZATIONS (NEURAL NETWORK + DUAL-LINE CHART + ARR)
+    // =========================================================================
+    function resizeCanvasToDisplaySize(canvas) {
+      if (!canvas) return null;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      if (canvas.width !== Math.floor(rect.width * dpr) || canvas.height !== Math.floor(rect.height * dpr)) {
+        canvas.width = Math.floor(rect.width * dpr);
+        canvas.height = Math.floor(rect.height * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, width: rect.width, height: rect.height };
+    }
+
+    // Neural Network Forward-Pass Visualizer
+    function drawNeuralNetwork() {
+      const canvas = document.getElementById('nn-canvas');
+      const res = resizeCanvasToDisplaySize(canvas);
+      if (!res) return;
+      const { ctx, width, height } = res;
+
+      ctx.clearRect(0, 0, width, height);
+      state.nnPulsePhase = (state.nnPulsePhase + 0.035) % 1;
+
+      const layers = [
+        { count: 5, labels: ['Tariff', 'Solar', 'Temp', 'SoC', 'Stress'], color: '#06b6d4' },
+        { count: 7, labels: [], color: '#38bdf8' },
+        { count: 7, labels: [], color: '#38bdf8' },
+        { count: 4, labels: ['a₀ Grid', 'a₁ TES', 'a₂ V2G', 'a₃ Charge'], color: '#10b981' }
+      ];
+
+      const padX = width < 480 ? 52 : 76;
+      const padY = 22;
+      const layerSpacing = (width - padX * 2) / (layers.length - 1);
+
+      const nodePositions = layers.map((layer, lIdx) => {
+        const x = padX + lIdx * layerSpacing;
+        const usableH = height - padY * 2;
+        const stepY = layer.count > 1 ? usableH / (layer.count - 1) : 0;
+        return Array.from({ length: layer.count }, (_, nIdx) => ({
+          x,
+          y: layer.count > 1 ? padY + nIdx * stepY : height / 2
+        }));
+      });
+
+      // Draw Synaptic Connections
+      for (let l = 0; l < nodePositions.length - 1; l++) {
+        const currLayer = nodePositions[l];
+        const nextLayer = nodePositions[l + 1];
+
+        currLayer.forEach((src, i) => {
+          nextLayer.forEach((dst, j) => {
+            const isOptimalPath = (l === nodePositions.length - 2 && j === state.optimalAction);
+            ctx.beginPath();
+            ctx.moveTo(src.x, src.y);
+            ctx.lineTo(dst.x, dst.y);
+
+            if (isOptimalPath) {
+              ctx.strokeStyle = 'rgba(16, 185, 129, 0.42)';
+              ctx.lineWidth = 1.6;
+            } else {
+              ctx.strokeStyle = 'rgba(51, 65, 85, 0.28)';
+              ctx.lineWidth = 0.8;
+            }
+            ctx.stroke();
+
+            // Animated forward-pass signal pulse along active paths
+            if (isOptimalPath || (l < 2 && (i + j) % 3 === 0)) {
+              const t = (state.nnPulsePhase + (i * 0.13) + (l * 0.25)) % 1;
+              const px = src.x + (dst.x - src.x) * t;
+              const py = src.y + (dst.y - src.y) * t;
+              ctx.beginPath();
+              ctx.arc(px, py, isOptimalPath ? 2.4 : 1.5, 0, Math.PI * 2);
+              ctx.fillStyle = isOptimalPath ? '#34d399' : '#22d3ee';
+              ctx.fill();
+            }
+          });
+        });
+      }
+
+      // Sensor normalized activations for input layer glow
+      const inputActivations = [
+        (state.sensors.tariff - 0.23) / 0.21,
+        state.sensors.solar / 100,
+        (state.sensors.temp - 24) / 24,
+        state.sensors.soc / 100,
+        state.sensors.stress / 100
+      ];
+
+      // Draw Nodes & Labels
+      nodePositions.forEach((nodes, lIdx) => {
+        nodes.forEach((pos, nIdx) => {
+          const isOutput = lIdx === layers.length - 1;
+          const isInput = lIdx === 0;
+          const isOptimalNode = isOutput && nIdx === state.optimalAction;
+
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, isOptimalNode ? 8 : 6, 0, Math.PI * 2);
+
+          if (isOptimalNode) {
+            ctx.fillStyle = '#10b981';
+            ctx.shadowColor = '#10b981';
+            ctx.shadowBlur = 14;
+          } else if (isInput) {
+            const act = inputActivations[nIdx] || 0.5;
+            ctx.fillStyle = act > 0.7 ? '#f59e0b' : '#06b6d4';
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = '#0f172a';
+            ctx.shadowBlur = 0;
+          }
+          ctx.fill();
+          ctx.shadowBlur = 0;
+
+          ctx.lineWidth = isOptimalNode ? 2 : 1.5;
+          ctx.strokeStyle = isOptimalNode ? '#a7f3d0' : layers[lIdx].color;
+          ctx.stroke();
+
+          // Text labels for Input and Output nodes
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          ctx.textBaseline = 'middle';
+
+          if (isInput) {
+            ctx.fillStyle = '#cbd5e1';
+            ctx.textAlign = 'right';
+            ctx.fillText(layers[0].labels[nIdx], pos.x - 11, pos.y);
+          } else if (isOutput) {
+            ctx.fillStyle = isOptimalNode ? '#34d399' : '#94a3b8';
+            ctx.textAlign = 'left';
+            ctx.fillText(`${layers[3].labels[nIdx]}`, pos.x + 12, pos.y);
+          }
+        });
+      });
+
+      if (state.activeTab === 'dqn') {
+        requestAnimationFrame(drawNeuralNetwork);
+      }
+    }
+
+    // Dual-Line Cumulative Cost Chart
+    function drawCostChart() {
+      const canvas = document.getElementById('cost-chart-canvas');
+      const res = resizeCanvasToDisplaySize(canvas);
+      if (!res) return;
+      const { ctx, width, height } = res;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const base = state.baselineCostHistory;
+      const dqn = state.dqnCostHistory;
+      if (base.length < 2) return;
+
+      const padLeft = 52;
+      const padRight = 16;
+      const padTop = 16;
+      const padBottom = 26;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const minVal = Math.min(...dqn) * 0.95;
+      const maxVal = Math.max(...base) * 1.03;
+      const range = Math.max(1, maxVal - minVal);
+
+      // Horizontal Gridlines & Y-Axis Labels
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= 4; i++) {
+        const y = padTop + (plotH * i) / 4;
+        const val = maxVal - (range * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+        ctx.fillText(`${Math.round(val)}`, padLeft - 8, y);
+      }
+
+      const getX = (idx) => padLeft + (idx / (base.length - 1)) * plotW;
+      const getY = (val) => padTop + plotH - ((val - minVal) / range) * plotH;
+
+      // Shaded Savings Area between Baseline and DQN curves
+      ctx.beginPath();
+      base.forEach((v, i) => {
+        if (i === 0) ctx.moveTo(getX(i), getY(v));
+        else ctx.lineTo(getX(i), getY(v));
+      });
+      for (let i = dqn.length - 1; i >= 0; i--) {
+        ctx.lineTo(getX(i), getY(dqn[i]));
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      ctx.fill();
+
+      // Baseline Curve (Amber)
+      ctx.beginPath();
+      base.forEach((v, i) => {
+        if (i === 0) ctx.moveTo(getX(i), getY(v));
+        else ctx.lineTo(getX(i), getY(v));
+      });
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // EcoGrid DQN Curve (Emerald)
+      ctx.beginPath();
+      dqn.forEach((v, i) => {
+        if (i === 0) ctx.moveTo(getX(i), getY(v));
+        else ctx.lineTo(getX(i), getY(v));
+      });
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      // Latest Endpoint Dots
+      const lastIdx = base.length - 1;
+      ctx.beginPath();
+      ctx.arc(getX(lastIdx), getY(base[lastIdx]), 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(getX(lastIdx), getY(dqn[lastIdx]), 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#10b981';
+      ctx.fill();
+    }
+
+    // =========================================================================
+    // 7. UTILITY PARTNERSHIP & MONETIZATION MODEL CALCULATOR
+    // =========================================================================
+    function updateMonetizationModel() {
+      const towers = parseInt(document.getElementById('calc-towers').value, 10);
+      const homes = parseInt(document.getElementById('calc-homes').value, 10);
+      const spread = parseFloat(document.getElementById('calc-spread').value);
+      const revShare = parseInt(document.getElementById('calc-revshare').value, 10) / 100;
+
+      document.getElementById('calc-towers-val').textContent = `${towers.toLocaleString()} Towers`;
+      document.getElementById('calc-homes-val').textContent = `${homes.toLocaleString()} Units`;
+      document.getElementById('calc-spread-val').textContent = `${spread.toFixed(2)} AED/kWh`;
+      document.getElementById('calc-revshare-val').textContent = `${Math.round(revShare * 100)}%`;
+
+      // Unit Economics Equations (AED)
+      // 1. SaaS License: 96,000 AED/yr per commercial tower + 240 AED/yr per residential smart meter
+      const saasArr = (towers * 96000) + (homes * 240);
+
+      // 2. Gross Peak-Shaving Savings generated across fleet
+      const spreadMultiplier = spread / 0.21;
+      const grossCustomerSavings = ((towers * 410000) + (homes * 1150)) * spreadMultiplier;
+      const savingsSplitArr = grossCustomerSavings * revShare;
+      const netCustomerRetained = grossCustomerSavings - savingsSplitArr;
+
+      // 3. Virtual Power Plant (VPP) Dispatchable Capacity
+      const vppMw = (towers * 0.48) + (homes * 0.0012); // MW
+      const vppArr = vppMw * 115000; // ~115k AED/MW-year grid capacity availability payment
+      const utilityCapexDeferral = vppMw * 1750000; // ~1.75M AED/MW substation CapEx deferred
+
+      // 4. P2P Solar & EV Super-App Transaction Take-Rate
+      const p2pArr = (towers * 18000) + (homes * 110);
+
+      const totalArr = saasArr + savingsSplitArr + vppArr + p2pArr;
+
+      // Update Stream Cards
+      const fmtM = (val) => `${(val / 1e6).toFixed(2)}M AED`;
+      document.getElementById('stream1-val').textContent = fmtM(saasArr);
+      document.getElementById('stream2-val').textContent = fmtM(savingsSplitArr);
+      document.getElementById('stream3-val').textContent = fmtM(vppArr);
+      document.getElementById('stream4-val').textContent = fmtM(p2pArr);
+
+      document.getElementById('stream1-share').textContent = `${Math.round((saasArr / totalArr) * 100)}% of ARR`;
+      document.getElementById('stream2-share').textContent = `${Math.round((savingsSplitArr / totalArr) * 100)}% of ARR`;
+      document.getElementById('stream3-share').textContent = `${Math.round((vppArr / totalArr) * 100)}% of ARR`;
+      document.getElementById('stream4-share').textContent = `${Math.round((p2pArr / totalArr) * 100)}% of ARR`;
+
+      // Update Headline KPIs
+      document.getElementById('pitch-arr').textContent = fmtM(totalArr);
+      document.getElementById('pitch-capex').textContent = `${(utilityCapexDeferral / 1e6).toFixed(1)}M AED`;
+      document.getElementById('pitch-vpp-mw').textContent = `${vppMw.toFixed(1)} MW Dispatchable VPP`;
+      document.getElementById('pitch-customer-saved').textContent = fmtM(netCustomerRetained);
+
+      const paybackMonths = Math.max(2.1, (6.2 / spreadMultiplier)).toFixed(1);
+      document.getElementById('calc-payback').textContent = `${paybackMonths} Mos`;
+
+      // Update Pitch Summary Quote
+      const summaryQuote = `Deploying EcoGrid OS across ${towers.toLocaleString()} commercial towers & ${homes.toLocaleString()} smart homes unlocks ${vppMw.toFixed(1)} MW of dispatchable VPP capacity, defers ${(utilityCapexDeferral / 1e6).toFixed(1)}M AED in utility grid CapEx, saves tenants ${fmtM(netCustomerRetained)} annually, and generates ${fmtM(totalArr)} in Year-1 ARR.`;
+      document.getElementById('pitch-executive-text').textContent = `"${summaryQuote}"`;
+
+      drawArrChart(saasArr / 1e6, savingsSplitArr / 1e6, (vppArr + p2pArr) / 1e6);
+    }
+
+    // 5-Year Stacked ARR Projection Bar Chart
+    function drawArrChart(y1Saas, y1Split, y1VppP2p) {
+      const canvas = document.getElementById('arr-chart-canvas');
+      const res = resizeCanvasToDisplaySize(canvas);
+      if (!res) return;
+      const { ctx, width, height } = res;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const growthFactors = [1.0, 1.55, 2.25, 3.10, 4.15];
+      const years = ['Year 1', 'Year 2', 'Year 3', 'Year 4', 'Year 5'];
+
+      const data = growthFactors.map(g => ({
+        saas: y1Saas * g,
+        split: y1Split * g * 1.04,
+        vpp: y1VppP2p * g * 1.08,
+        total: (y1Saas * g) + (y1Split * g * 1.04) + (y1VppP2p * g * 1.08)
+      }));
+
+      const maxTotal = Math.max(...data.map(d => d.total)) * 1.18;
+      const padLeft = 48;
+      const padRight = 20;
+      const padTop = 22;
+      const padBottom = 28;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i <= 4; i++) {
+        const y = padTop + (plotH * i) / 4;
+        const val = maxTotal - (maxTotal * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(padLeft, y);
+        ctx.lineTo(width - padRight, y);
+        ctx.stroke();
+        ctx.fillText(`${val.toFixed(0)}M`, padLeft - 8, y);
+      }
+
+      const slotW = plotW / years.length;
+      const barW = Math.min(48, slotW * 0.52);
+
+      data.forEach((d, idx) => {
+        const cx = padLeft + slotW * idx + slotW / 2;
+        const x = cx - barW / 2;
+
+        const hSaas = (d.saas / maxTotal) * plotH;
+        const hSplit = (d.split / maxTotal) * plotH;
+        const hVpp = (d.vpp / maxTotal) * plotH;
+
+        const yBase = padTop + plotH;
+
+        // Segment 1: SaaS (Emerald)
+        ctx.fillStyle = '#10b981';
+        ctx.fillRect(x, yBase - hSaas, barW, hSaas);
+
+        // Segment 2: Savings Split (Cyan)
+        ctx.fillStyle = '#06b6d4';
+        ctx.fillRect(x, yBase - hSaas - hSplit, barW, hSplit);
+
+        // Segment 3: VPP & P2P (Amber)
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(x, yBase - hSaas - hSplit - hVpp, barW, hVpp);
+
+        // Total ARR label above bar
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${d.total.toFixed(1)}M`, cx, yBase - hSaas - hSplit - hVpp - 10);
+
+        // Year X-Axis label
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '11px "Inter", sans-serif';
+        ctx.fillText(years[idx], cx, yBase + 14);
+      });
+    }
+
+    function copyPitchSummary() {
+      const text = document.getElementById('pitch-executive-text').textContent;
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      document.execCommand('copy');
+      document.body.removeChild(tempInput);
+      showToast('Executive pitch metrics copied to clipboard');
+    }
+
+    function resizeAllCanvases() {
+      drawCostChart();
+      if (state.activeTab === 'pitch') {
+        updateMonetizationModel();
+      }
+    }
+
+    // =========================================================================
+    // 8. INITIALIZATION ON WINDOW LOAD
+    // =========================================================================
+    window.addEventListener('resize', resizeAllCanvases);
+
+    window.onload = function () {
+      seedInitialHistory();
+      syncSensorUI();
+      const initial = computeDQNInference();
+      appendAuditLog(initial.hourlySavings);
+      drawCostChart();
+      drawNeuralNetwork();
+      updateMonetizationModel();
+      startSimTimer();
+    };
+  </script>
+</body>
+</html>
